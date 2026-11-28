@@ -1,6 +1,8 @@
-import { systems, paths, stages, zones } from "./case-data.js?v=4.1";
+import { systems, paths, stages, zones } from "./case-data.js?v=4.2";
+import { createAudio } from "./audio.js?v=4.2";
 
 const byId = (id) => document.getElementById(id);
+const audio = createAudio();
 const map = byId("map-stage");
 const tools3D = map.querySelector(".view-tools");
 const flat = map.querySelector(".flat-track");
@@ -17,6 +19,9 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const tabs = [byId("tab-case"), byId("tab-logs")];
 const checkDuration = 14500;
 const systemById = new Map(systems.map((system) => [system.id, system]));
+const speeds = [1, 1.5, 2, 0.5];
+let speed = 1;
+const stepDuration = () => checkDuration / speed;
 
 const rdpLabel = document.createElement("span");
 rdpLabel.className = "rdp-label";
@@ -35,6 +40,77 @@ let playbackTimer = 0;
 let playState = "idle";
 let checkStarted = 0;
 let checkElapsed = 0;
+let typeToken = 0;
+let typeTimer = 0;
+
+const logsPanel = byId("logs-panel");
+const queryEl = byId("query");
+const outputEl = byId("expected-output");
+const mapScan = map.querySelector(".map-scan");
+
+function stopTyping() {
+  typeToken++;
+  clearTimeout(typeTimer);
+}
+
+function showCheckTextNow(check) {
+  stopTyping();
+  queryEl.textContent = check.command;
+  outputEl.textContent = check.output;
+  logsPanel.dataset.phase = "done";
+}
+
+function revealOutput(check, token) {
+  if (token !== typeToken) return;
+  const lines = check.output.split("\n");
+  const lineMs = Math.max(45, 150 / speed);
+  let i = 0;
+  const next = () => {
+    if (token !== typeToken) return;
+    if (i < lines.length) {
+      outputEl.textContent += (i ? "\n" : "") + lines[i++];
+      if (lines[i - 1].trim()) audio.reveal();
+      logsPanel.scrollTop = logsPanel.scrollHeight;
+      typeTimer = setTimeout(next, lineMs);
+    } else {
+      logsPanel.dataset.phase = "done";
+    }
+  };
+  next();
+}
+
+function typeCheckText(check) {
+  stopTyping();
+  const token = typeToken;
+  queryEl.textContent = "";
+  outputEl.textContent = "";
+  logsPanel.dataset.phase = "typing";
+  const cmd = check.command;
+  const charMs = Math.max(6, 20 / speed);
+  let i = 0;
+  const typeNext = () => {
+    if (token !== typeToken) return;
+    if (i < cmd.length) {
+      const ch = cmd[i++];
+      queryEl.textContent += ch;
+      if (ch !== " " && ch !== "\n") audio.key();
+      const extra = ch === "\n" ? 85 : "{},|".includes(ch) ? 35 : 0;
+      typeTimer = setTimeout(typeNext, charMs + Math.random() * 12 + extra);
+    } else {
+      logsPanel.dataset.phase = "running";
+      audio.run();
+      typeTimer = setTimeout(() => revealOutput(check, token), 460 / speed);
+    }
+  };
+  typeNext();
+}
+
+function runScan() {
+  if (reducedMotion.matches) return;
+  mapScan.classList.remove("run");
+  void mapScan.offsetWidth;
+  mapScan.classList.add("run");
+}
 
 function makeButton(parent, className, name) {
   const button = document.createElement("button");
@@ -210,7 +286,8 @@ function renderDiscovery(animate) {
   const view = currentView();
   const previous = checkIndex > 0 ? getDiscovery(index, checkIndex - 1).known
     : index > 0 ? getDiscovery(index - 1, stages[index - 1].checks.length - 1).known : new Set();
-  const identified = [...view.known].filter((id) => !previous.has(id)).map((id) => systemById.get(id).label);
+  const newIds = [...view.known].filter((id) => !previous.has(id));
+  const identified = newIds.map((id) => systemById.get(id).label);
   map.dataset.state = step.tone;
   map.parentElement.dataset.state = step.tone;
   byId("map-phase").textContent = systemById.get(step.system).label;
@@ -240,19 +317,25 @@ function renderDiscovery(animate) {
     const { id } = systems[i];
     label.hidden = !view.known.has(id);
     label.setAttribute("aria-pressed", String(id === step.system));
+    label.classList.toggle("is-active", id === step.system);
+    if (animate && !reducedMotion.matches && newIds.includes(id)) {
+      label.classList.remove("just-found");
+      void label.offsetWidth;
+      label.classList.add("just-found");
+    }
   });
   scene?.setStage(step, view);
   if (animate) replayMotion();
 }
 
-function selectCheck(next, { animate = true } = {}) {
+function selectCheck(next, { animate = true, type = false } = {}) {
   const check = stages[index].checks[next];
   if (!check) return;
   checkIndex = next;
   [...checkNav.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === next)));
   byId("query-source").textContent = check.source;
-  byId("query").textContent = check.command;
-  byId("expected-output").textContent = check.output;
+  if (type && !reducedMotion.matches) typeCheckText(check);
+  else showCheckTextNow(check);
   byId("query-note").textContent = check.note;
   clearTimeout(copyTimer);
   copy.textContent = "Copy command";
@@ -263,10 +346,11 @@ function selectCheck(next, { animate = true } = {}) {
   if (playState === "playing" || playState === "paused") updatePlaybackProgress(checkElapsed);
 }
 
-function selectStage(next, { updateUrl = true, announce = true, animate = true } = {}) {
+function selectStage(next, { updateUrl = true, announce = true, animate = true, type = false } = {}) {
   const step = stages[next];
   if (!step) return;
   index = next;
+  if (type) { audio.ping(step.tone); runScan(); }
   const system = systemById.get(step.system);
   byId("step-count").textContent = `${index + 1} / ${stages.length}`;
   byId("step-location").textContent = system.label;
@@ -293,7 +377,7 @@ function selectStage(next, { updateUrl = true, announce = true, animate = true }
   byId("previous").disabled = index === 0;
   byId("next").textContent = index === stages.length - 1 ? "Back to start" : "Next stage";
   refreshPlayback();
-  selectCheck(0, { animate });
+  selectCheck(0, { animate, type });
   if (updateUrl) history.replaceState(null, "", `#stage-${step.id}`);
   if (announce) byId("announcement").textContent = `Stage ${index + 1} of ${stages.length}. ${system.label}. ${step.title}.`;
 }
@@ -375,6 +459,7 @@ function resetPlayback() {
   clearTimeout(playbackTimer);
   playState = "idle";
   checkElapsed = 0;
+  audio.stopAmbient();
   sequence.style.removeProperty("--stage-progress");
   refreshPlayback();
 }
@@ -387,40 +472,45 @@ function jumpTo(next) {
 function pausePlayback() {
   if (playState !== "playing") return;
   clearTimeout(playbackTimer);
-  checkElapsed = Math.min(checkDuration, performance.now() - checkStarted);
+  checkElapsed = Math.min(stepDuration(), performance.now() - checkStarted);
   playState = "paused";
   stopMotion();
+  audio.stopAmbient();
+  showCheckTextNow(stages[index].checks[checkIndex]);
   refreshPlayback();
   updatePlaybackProgress(checkElapsed);
 }
 
 function updatePlaybackProgress(elapsed) {
   const checks = stages[index].checks.length;
-  const remainingSeconds = Math.ceil(Math.max(0, checkDuration - elapsed) / 1000);
+  const total = stepDuration();
+  const remainingSeconds = Math.ceil(Math.max(0, total - elapsed) / 1000);
   const text = `Check ${checkIndex + 1}/${checks} · ${remainingSeconds}s`;
   const clock = byId("play-time");
   if (clock.textContent !== text) clock.textContent = text;
-  sequence.style.setProperty("--stage-progress", `${(checkIndex + Math.min(1, elapsed / checkDuration)) / checks * 100}%`);
+  sequence.style.setProperty("--stage-progress", `${(checkIndex + Math.min(1, elapsed / total)) / checks * 100}%`);
 }
 
 function tickPlayback() {
   if (playState !== "playing") return;
   const now = performance.now();
   let elapsed = Math.max(0, now - checkStarted);
-  if (elapsed >= checkDuration) {
+  if (elapsed >= stepDuration()) {
     const checks = stages[index].checks.length;
     if (checkIndex + 1 >= checks && index + 1 >= stages.length) {
-      updatePlaybackProgress(checkDuration);
+      updatePlaybackProgress(stepDuration());
       playState = "complete";
       stopMotion();
+      audio.stopAmbient();
+      audio.ping("verified");
       refreshPlayback();
       return;
     }
     checkStarted = now;
     checkElapsed = 0;
     elapsed = 0;
-    if (checkIndex + 1 < checks) selectCheck(checkIndex + 1);
-    else selectStage(index + 1);
+    if (checkIndex + 1 < checks) selectCheck(checkIndex + 1, { type: true });
+    else selectStage(index + 1, { type: true });
   }
   updatePlaybackProgress(elapsed);
   playbackTimer = setTimeout(tickPlayback, 150);
@@ -430,15 +520,24 @@ tour.addEventListener("click", () => {
     pausePlayback();
     return;
   }
-  if (playState !== "paused") {
+  const resuming = playState === "paused";
+  audio.resume();
+  if (!resuming) {
     checkElapsed = 0;
     selectStage(0, { animate: false });
   }
   setTab(tabs[1]);
   playState = "playing";
+  if (!audio.muted) audio.startAmbient();
   checkStarted = performance.now() - checkElapsed;
   refreshPlayback();
-  replayMotion();
+  if (resuming) {
+    replayMotion();
+  } else {
+    audio.ping(stages[0].tone);
+    runScan();
+    selectCheck(checkIndex, { type: true });
+  }
   tickPlayback();
 });
 
@@ -449,8 +548,36 @@ byId("jump-logs").addEventListener("click", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopMotion();
-  else if (playState === "playing") replayMotion();
+  if (document.hidden) { stopMotion(); audio.stopAmbient(); }
+  else if (playState === "playing") { replayMotion(); if (!audio.muted) audio.startAmbient(); }
+});
+
+const soundToggle = byId("sound-toggle");
+function reflectSound() {
+  const on = !audio.muted;
+  soundToggle.setAttribute("aria-pressed", String(on));
+  soundToggle.setAttribute("aria-label", on ? "Sound on" : "Sound off");
+  soundToggle.querySelector(".snd-text").textContent = on ? "Sound" : "Muted";
+}
+soundToggle.addEventListener("click", () => {
+  audio.resume();
+  const muted = audio.toggle();
+  reflectSound();
+  if (!muted && playState === "playing") audio.startAmbient();
+});
+reflectSound();
+
+const speedToggle = byId("speed-toggle");
+speedToggle.addEventListener("click", () => {
+  speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+  const label = (speed === 0.5 ? "0.5" : speed === 1.5 ? "1.5" : String(speed)) + "×";
+  speedToggle.textContent = label;
+  speedToggle.setAttribute("aria-label", `Playback speed: ${label}`);
+  if (playState === "playing") {
+    const elapsed = Math.min(stepDuration(), performance.now() - checkStarted);
+    checkStarted = performance.now() - elapsed;
+    updatePlaybackProgress(elapsed);
+  }
 });
 
 function updateMotionPreference() {
@@ -502,7 +629,7 @@ async function load3D() {
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js?v=4.1");
+    const { createScene } = await import("./scene.js?v=4.2");
     scene = createScene({
       stage: map, mount: byId("scene"), systems, paths, zones, labels, rdpLabel, reducedMotion,
       onSystemSelect: selectSystem, onUnavailable: unavailable,

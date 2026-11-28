@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="./site.css?v=4.1">
-  <script type="module" src="./app.js?v=4.1"></script>
+  <link rel="stylesheet" href="./site.css?v=4.2">
+  <script type="module" src="./app.js?v=4.2"></script>
 </head>
 <body>
   <a class="skip" href="#investigation">Skip to the investigation</a>
@@ -48,6 +48,10 @@
               <button type="button" class="quiet-button" id="jump-map">Map</button>
               <button type="button" class="quiet-button" id="jump-logs">Output</button>
             </div>
+            <div class="play-aux" role="group" aria-label="Playback options">
+              <button type="button" class="quiet-button" id="speed-toggle" aria-label="Playback speed: normal">1&times;</button>
+              <button type="button" class="quiet-button sound-toggle" id="sound-toggle" aria-pressed="false" aria-label="Sound off"><span class="snd-icon" aria-hidden="true"></span><span class="snd-text">Sound</span></button>
+            </div>
             <button type="button" class="play" id="tour"><i aria-hidden="true"></i><span>Play full case</span></button>
           </div>
         </div>
@@ -71,6 +75,7 @@
         </div>
         <div class="map-stage" id="map-stage" data-view="2d" data-state="baseline">
           <div id="scene" aria-hidden="true"></div>
+          <div class="map-scan" aria-hidden="true"></div>
           <div class="flat-zones" aria-hidden="true"></div>
           <div class="flat-track" aria-hidden="true"></div>
           <div class="flat-protection" aria-hidden="true" hidden><i></i><span>App Control</span></div>
