@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#141614">
   <link rel="canonical" href="https://shatternox.github.io/ad-exposure-map/">
   <title>Active Directory exposure map | Shatternox</title>
-  <link rel="stylesheet" href="./site.css?v=3.2">
-  <script type="module" src="./app.js?v=3.2"></script>
+  <link rel="stylesheet" href="./site.css?v=4">
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <a class="skip" href="#investigation">Skip to the investigation</a>
@@ -28,7 +28,7 @@
         <p class="eyebrow">Fictional investigation</p>
         <h1>Active Directory <span>exposure map</span></h1>
       </div>
-      <p class="intro-detail">Start on the operator PC. Open the assigned RDP session on StudVM. The map fills in as each new system appears in the evidence.</p>
+      <p class="intro-detail">Follow the session from the operator PC to StudVM, then into a fictional environment with two forests. The map fills in as you review the evidence.</p>
     </header>
 
     <section class="workspace" id="investigation" aria-label="Active Directory investigation">
@@ -37,7 +37,7 @@
         <div class="play-slot">
           <div class="play-controls">
             <div class="play-readout">
-              <span id="play-status">1 / 10</span>
+              <span id="play-status">1 / 11</span>
               <span id="play-time" hidden></span>
             </div>
             <div class="play-jumps" role="group" aria-label="Jump to">
@@ -67,7 +67,9 @@
         </div>
         <div class="map-stage" id="map-stage" data-view="2d" data-state="baseline">
           <div id="scene" aria-hidden="true"></div>
+          <div class="flat-zones" aria-hidden="true"></div>
           <div class="flat-track" aria-hidden="true"></div>
+          <div class="flat-protection" aria-hidden="true" hidden><i></i><span>App Control</span></div>
           <div class="nodes" role="group" aria-label="Discovered systems"></div>
           <div class="view-tools" role="group" aria-label="3D camera" hidden>
             <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -75,6 +77,10 @@
             <button type="button" id="reset-view" aria-label="Reset camera" title="Reset camera">⟲</button>
           </div>
         </div>
+        <div class="protection-flow" id="protection-flow" aria-label="App Control sequence" hidden>
+          <span>Execution request</span><span>Policy block</span><span>Event 3077</span>
+        </div>
+        <div class="zone-legend" id="zone-legend" aria-label="Discovered infrastructure"></div>
         <div class="map-footer">
           <div class="legend"><span><i></i> Active system</span><span><i></i> Case route</span><span id="blocked-legend" hidden><i></i> Grant removed</span></div>
           <p id="view-hint">Select a system</p>
@@ -83,7 +89,7 @@
 
       <section class="inspector panel" aria-labelledby="step-title">
         <div class="case-title">
-          <div><span class="eyebrow" id="step-location">Operator PC</span><span id="step-count">1 / 10</span></div>
+          <div><span class="eyebrow" id="step-location">Operator PC</span><span id="step-count">1 / 11</span></div>
           <h2 id="step-title">Start at the operator PC</h2>
           <p id="step-summary">The operator PC holds the notes, intake files, and evidence.</p>
         </div>
@@ -128,7 +134,8 @@
     <div class="shell">
       <p>Fictional systems, evidence, and outputs. Lines show case activity.</p>
       <div>
-        <a href="https://learn.microsoft.com/defender-for-identity/deploy/configure-windows-event-collection">Audit setup</a>
+        <a href="https://www.alteredsecurity.com/adlab">AD Lab reference</a>
+        <a href="https://learn.microsoft.com/windows/security/application-security/application-control/app-control-for-business/operations/event-id-explanations">App Control events</a>
         <a href="https://learn.microsoft.com/windows-server/identity/ad-ds/plan/appendix-l--events-to-monitor">Windows event reference</a>
       </div>
     </div>

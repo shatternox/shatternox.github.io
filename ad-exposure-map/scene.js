@@ -5,6 +5,7 @@ const colors = {
   signal: 0xffc879,
   risk: 0xffb96e,
   contained: 0xff996f,
+  protection: 0xff987a,
   verified: 0xa3efb5,
 };
 const neutral = 0x657655;
@@ -12,7 +13,7 @@ const visited = 0x9cab70;
 const blockedColor = 0xf29f7b;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 
-export function createScene({ stage, mount, systems, paths, labels, rdpLabel, reducedMotion, onSystemSelect, onUnavailable }) {
+export function createScene({ stage, mount, systems, paths, zones, labels, rdpLabel, reducedMotion, onSystemSelect, onUnavailable }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 80);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -189,6 +190,38 @@ export function createScene({ stage, mount, systems, paths, labels, rdpLabel, re
     return mesh;
   }
 
+  const zonePlates = new Map(zones.filter((zone) => zone.bounds).map((zone) => {
+    const [left, right, near, far] = zone.bounds;
+    const plate = new THREE.Group();
+    const tint = new THREE.Color(zone.color);
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(right - left, far - near),
+      new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.10, depthWrite: false }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set((left + right) / 2, -0.39, (near + far) / 2);
+    const border = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(left, -0.37, near),
+      new THREE.Vector3(right, -0.37, near),
+      new THREE.Vector3(right, -0.37, far),
+      new THREE.Vector3(left, -0.37, far),
+    ]), new THREE.LineBasicMaterial({ color: tint, opacity: 0.55, transparent: true }));
+    plate.add(floor, border);
+    scene.add(plate);
+    return [zone.id, plate];
+  }));
+
+  const trustCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.4, 0.10, 0.38),
+    new THREE.Vector3(-0.48, 0.94, 0.45),
+    new THREE.Vector3(0.32, 0.94, 0.45),
+    new THREE.Vector3(1.22, 0.10, 0.38),
+  ]);
+  const trustArc = line(trustCurve.getSpacedPoints(30), new THREE.LineDashedMaterial({
+    color: 0xcbcbfa, dashSize: 0.14, gapSize: 0.10,
+  }));
+  trustArc.computeLineDistances();
+  scene.add(trustArc);
   const stopAt = 0.64;
   const links = new Map(paths.map(({ id, from, to }) => {
     const start = new THREE.Vector3(...systemById.get(from).position);
@@ -255,6 +288,123 @@ export function createScene({ stage, mount, systems, paths, labels, rdpLabel, re
   const stopsPulse = ring(gate, 0.65, 0.055, 0.01, blockedColor, 26);
   stopsPulse.visible = false;
 
+  const guard = new THREE.Group();
+  const studentLocation = systemById.get("student").position;
+  guard.position.set(studentLocation[0] + 2.30, 0, studentLocation[2] - 0.25);
+  scene.add(guard);
+
+  const outline = [
+    [-0.57, 0.52], [0, 0.73], [0.57, 0.52], [0.51, -0.13],
+    [0.34, -0.43], [0, -0.69], [-0.34, -0.43], [-0.51, -0.13],
+  ];
+  const shape = new THREE.Shape();
+  shape.moveTo(...outline[0]);
+  outline.slice(1).forEach((point) => shape.lineTo(...point));
+  shape.closePath();
+  const shield = new THREE.Group();
+  shield.position.set(0, 1.18, 0.06);
+  shield.rotation.y = 0.24;
+  guard.add(shield);
+  const panel = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({
+    color: 0x642b23, side: THREE.DoubleSide, transparent: true, opacity: 0.86,
+  }));
+  shield.add(panel);
+  const shieldFrame = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
+    outline.map(([x, y]) => new THREE.Vector3(x, y, 0.01)),
+  ), new THREE.LineBasicMaterial({ color: 0xffa388 }));
+  shield.add(shieldFrame);
+  const crossMarker = new THREE.LineBasicMaterial({ color: 0xffd0b3 });
+  shield.add(
+    line([new THREE.Vector3(-0.18, -0.15, 0.023), new THREE.Vector3(0.18, 0.21, 0.023)], crossMarker),
+    line([new THREE.Vector3(-0.18, 0.21, 0.023), new THREE.Vector3(0.18, -0.15, 0.023)], crossMarker),
+  );
+
+  const request = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.14, 0.99, 0.55),
+    new THREE.Vector3(-0.70, 1.22, 0.65),
+    new THREE.Vector3(-0.29, 1.21, 0.28),
+    new THREE.Vector3(-0.03, 1.21, 0.10),
+  ]);
+  guard.add(line(request.getSpacedPoints(24), new THREE.LineBasicMaterial({
+    color: 0xf6ca77, transparent: true, opacity: 0.66,
+  })));
+  const indicator = new THREE.Mesh(new THREE.SphereGeometry(0.10, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfff2ac }));
+  const indicatorGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture, transparent: true, color: 0xffbf6f, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  indicatorGlow.scale.setScalar(0.94);
+  indicator.add(indicatorGlow);
+  guard.add(indicator);
+
+  const impact = new THREE.Mesh(new THREE.RingGeometry(0.86, 0.925, 36), new THREE.MeshBasicMaterial({
+    color: 0xff8c6e, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+  }));
+  impact.position.z = 0.10;
+  shield.add(impact);
+  const eventTravel = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.05, 1.30, 0.18),
+    new THREE.Vector3(0.22, 1.81, 0.23),
+    new THREE.Vector3(0.53, 2.13, 0.20),
+    new THREE.Vector3(0.81, 2.50, 0.19),
+  ]);
+  guard.add(line(eventTravel.getSpacedPoints(24), new THREE.LineBasicMaterial({
+    color: 0x8ed1ff, transparent: true, opacity: 0.74,
+  })));
+  const eventPulse = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture, color: 0x8ee1fc, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  eventPulse.scale.setScalar(0.83);
+  guard.add(eventPulse);
+
+  const badgeCanvas = document.createElement("canvas");
+  badgeCanvas.width = 240;
+  badgeCanvas.height = 84;
+  const badgeInk = badgeCanvas.getContext("2d");
+  badgeInk.beginPath();
+  badgeInk.roundRect(3, 3, 234, 78, 12);
+  badgeInk.fillStyle = "#172e3c";
+  badgeInk.strokeStyle = "#8bd8f2";
+  badgeInk.lineWidth = 3;
+  badgeInk.fill();
+  badgeInk.stroke();
+  badgeInk.textAlign = "center";
+  badgeInk.textBaseline = "middle";
+  badgeInk.font = "600 35px system-ui";
+  badgeInk.fillStyle = "#ccefff";
+  badgeInk.fillText("EVENT 3077", 120, 43);
+  const badge = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(badgeCanvas), transparent: true, depthTest: false,
+  }));
+  eventTravel.getPointAt(1, badge.position);
+  badge.scale.set(1.46, 0.51, 1);
+  guard.add(badge);
+
+  function drawProtection(elapsed) {
+    const time = elapsed % 3700;
+    const requestProgress = (time - 160) / 710;
+    indicator.visible = requestProgress >= 0 && requestProgress <= 1;
+    if (indicator.visible) request.getPointAt(requestProgress, indicator.position);
+    const ripple = (time - 850) / 820;
+    impact.visible = ripple >= 0 && ripple <= 1;
+    if (impact.visible) {
+      impact.scale.setScalar(0.74 + ripple * 1.2);
+      impact.material.opacity = (1 - ripple) * 0.92;
+    }
+    panel.material.color.setHex(impact.visible ? 0xb84733 : 0x642b23);
+    const logProgress = (time - 1160) / 580;
+    eventPulse.visible = logProgress >= 0 && logProgress <= 1;
+    if (eventPulse.visible) eventTravel.getPointAt(logProgress, eventPulse.position);
+    badge.material.opacity = time >= 1670 ? 1 : 0.44;
+  }
+
+  function resetProtection() {
+    indicator.visible = false;
+    impact.visible = false;
+    eventPulse.visible = false;
+    panel.material.color.setHex(0x642b23);
+    badge.material.opacity = 1;
+  }
   const basePose = { zoom: 0.93, azimuth: 0.04, elevation: 0.66, x: -0.25, z: -0.55 };
   let pose = { ...basePose };
   let detail;
@@ -342,6 +492,12 @@ export function createScene({ stage, mount, systems, paths, labels, rdpLabel, re
     active = systems.findIndex(({ id }) => id === step.system);
     color = colors[step.tone];
     gate.visible = view.blocked;
+    guard.visible = step.id === "protection";
+    if (guard.visible) resetProtection();
+    trustArc.visible = view.trustKnown;
+    zonePlates.forEach((plate, id) => {
+      plate.visible = systems.some((system) => system.zone === id && view.known.has(system.id));
+    });
     gate.scale.setScalar(1);
     models.forEach(({ id, group, foundation, trim, halo }, index) => {
       const current = index === active;
@@ -387,6 +543,7 @@ export function createScene({ stage, mount, systems, paths, labels, rdpLabel, re
     });
     pulse.forEach(({ head }) => { head.visible = false; });
     stopsPulse.visible = false;
+    resetProtection();
     gate.scale.setScalar(1);
     render();
   }
@@ -427,6 +584,7 @@ export function createScene({ stage, mount, systems, paths, labels, rdpLabel, re
         group.position.y = -0.42 * (1 - progress);
         group.scale.setScalar(0.75 + 0.25 * progress);
       });
+      if (guard.visible) drawProtection(elapsed);
       const scanProgress = (elapsed % scanPeriod) / scanPeriod;
       selectedModel.scan.visible = true;
       selectedModel.scan.position.y = detail.tone === "risk" ? 0.23 + scanProgress * 2.22 : -0.032;

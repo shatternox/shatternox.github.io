@@ -1,4 +1,4 @@
-import { systems, paths, stages } from "./case-data.js?v=3";
+import { systems, paths, stages, zones } from "./case-data.js?v=4";
 
 const byId = (id) => document.getElementById(id);
 const map = byId("map-stage");
@@ -49,6 +49,7 @@ const labels = systems.map((system) => {
   label.setAttribute("aria-label", system.label);
   label.title = `${system.label}: ${system.role}`;
   label.dataset.system = system.id;
+  label.dataset.zone = system.zone;
   const mark = document.createElement("span");
   mark.className = "node-mark";
   mark.textContent = system.code;
@@ -66,6 +67,24 @@ const labels = systems.map((system) => {
   label.addEventListener("click", () => selectSystem(system.id));
   return label;
 });
+
+const zoneLegend = byId("zone-legend");
+const zoneItems = zones.map((zone) => {
+  const chip = document.createElement("span");
+  chip.className = "zone-chip";
+  chip.style.setProperty("--zone-color", zone.color);
+  chip.textContent = zone.domain ? `${zone.label} · ${zone.domain}` : zone.label;
+  zoneLegend.append(chip);
+  const floor = document.createElement("i");
+  floor.dataset.zone = zone.id;
+  floor.style.setProperty("--zone-color", zone.color);
+  map.querySelector(".flat-zones").append(floor);
+  return { chip, floor, zone };
+});
+const trustChip = document.createElement("span");
+trustChip.className = "trust-chip";
+trustChip.textContent = "Trust recorded";
+zoneLegend.append(trustChip);
 
 const flatEdges = paths.map((path) => {
   const edge = document.createElement("div");
@@ -133,17 +152,19 @@ tabs.forEach((tab) => {
 function getDiscovery(stageIndex, commandIndex) {
   const known = new Set();
   const routes = new Set();
+  let trustKnown = false;
   for (const [i, step] of stages.entries()) {
     if (i > stageIndex) break;
     known.add(step.system);
     if (step.path) routes.add(step.path);
     const checks = i === stageIndex ? step.checks.slice(0, commandIndex + 1) : step.checks;
-    checks.forEach(({ reveals = [], revealPath }) => {
+    checks.forEach(({ reveals = [], revealPath, trust }) => {
       reveals.forEach((id) => known.add(id));
       if (revealPath) routes.add(revealPath);
+      trustKnown ||= Boolean(trust);
     });
   }
-  return { known, routes };
+  return { known, routes, trustKnown };
 }
 
 function currentView() {
@@ -197,6 +218,16 @@ function renderDiscovery(animate) {
   const count = `${view.known.size} ${view.known.size === 1 ? "system" : "systems"} known`;
   byId("map-discovery").textContent = identified.length ? `${count} · New: ${identified.join(", ")}` : count;
   byId("blocked-legend").hidden = !view.blocked;
+  trustChip.hidden = !view.trustKnown;
+  const activeZones = new Set([...view.known].map((id) => systemById.get(id).zone));
+  zoneItems.forEach(({ chip, floor, zone }) => {
+    chip.hidden = !activeZones.has(zone.id);
+    floor.hidden = chip.hidden || !zone.bounds;
+  });
+  const protection = step.id === "protection";
+  map.dataset.protection = protection ? "active" : "";
+  map.querySelector(".flat-protection").hidden = !protection;
+  byId("protection-flow").hidden = !protection;
   rdpLabel.hidden = !view.routes.has("rdp");
   flatEdges.forEach((edge, i) => {
     const { id } = paths[i];
@@ -463,9 +494,9 @@ async function load3D() {
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js?v=3");
+    const { createScene } = await import("./scene.js?v=4");
     scene = createScene({
-      stage: map, mount: byId("scene"), systems, paths, labels, rdpLabel, reducedMotion,
+      stage: map, mount: byId("scene"), systems, paths, zones, labels, rdpLabel, reducedMotion,
       onSystemSelect: selectSystem, onUnavailable: unavailable,
     });
     scene.setStage(stages[index], currentView());

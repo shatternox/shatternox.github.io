@@ -1,11 +1,18 @@
 export const systems = [
-  { id: "operator", code: "PC", label: "Operator PC", short: "Operator PC", role: "Local workspace", model: "laptop", position: [-6.8, 0, 3.45], flat: [12, 69] },
-  { id: "student", code: "VM", label: "StudVM", short: "StudVM", role: "Assumed breach", model: "student", position: [-2.9, 0, 3.4], flat: [37, 69] },
-  { id: "application", code: "APP", label: "App server", short: "App", role: "Service logs", model: "server", position: [1.35, 0, 3.0], flat: [63, 69] },
-  { id: "files", code: "FILE", label: "File server", short: "Files", role: "Share audit", model: "files", position: [5.95, 0, 3.55], flat: [87, 69] },
-  { id: "collector", code: "LOG", label: "Log collector", short: "Collector", role: "Forwarded logs", model: "collector", position: [5.7, 0, -4.4], flat: [87, 29] },
-  { id: "directory", code: "AD", label: "Directory", short: "Directory", role: "Identity audit", model: "directory", position: [0, 0, -4.55], flat: [55, 29] },
-  { id: "validation", code: "QA", label: "Validation server", short: "Validation", role: "Health checks", model: "validation", position: [-5.65, 0, -4.15], flat: [18, 29] },
+  { id: "operator", zone: "operator", code: "PC", label: "Operator PC", short: "Operator PC", role: "Local workspace", model: "laptop", position: [-6.8, 0, 3.45], flat: [12, 69] },
+  { id: "student", zone: "workforce", code: "VM", label: "StudVM", short: "StudVM", role: "Assumed breach", model: "student", position: [-2.9, 0, 3.4], flat: [37, 69] },
+  { id: "application", zone: "services", code: "APP", label: "App server", short: "App", role: "Service logs", model: "server", position: [1.35, 0, 3.0], flat: [63, 69] },
+  { id: "files", zone: "services", code: "FILE", label: "File server", short: "Files", role: "Share audit", model: "files", position: [5.95, 0, 3.55], flat: [87, 69] },
+  { id: "collector", zone: "monitor", code: "LOG", label: "Log collector", short: "Collector", role: "Forwarded logs", model: "collector", position: [5.7, 0, -4.4], flat: [87, 29] },
+  { id: "directory", zone: "workforce", code: "AD", label: "Directory", short: "Directory", role: "Identity audit", model: "directory", position: [-2.30, 0, -4.55], flat: [43, 29] },
+  { id: "validation", zone: "monitor", code: "QA", label: "Validation server", short: "Validation", role: "Health checks", model: "validation", position: [-5.65, 0, -4.15], flat: [18, 29] },
+];
+
+export const zones = [
+  { id: "operator", label: "Local operator", color: "#9dddc4", bounds: [-8.65, -5.02, 1.64, 5.35] },
+  { id: "workforce", label: "Workforce forest", domain: "workforce.example", color: "#97bfdc", bounds: [-4.95, -0.36, -6.24, 5.35] },
+  { id: "services", label: "Services forest", domain: "services.example", color: "#e6c078", bounds: [-0.26, 7.79, 1.05, 5.47] },
+  { id: "monitor", label: "Monitoring", color: "#c6b8ef" },
 ];
 
 export const paths = [
@@ -61,9 +68,21 @@ export const stages = [
     ],
   },
   {
+    id: "protection", label: "Protect", system: "student", action: "App Control blocks an execution request", tone: "protection",
+    title: "Watch protection act on StudVM",
+    summary: "A simulated execution request reaches App Control on StudVM. The policy blocks it and writes an event.",
+    evidence: "Find the enforced block record and its associated signature record in the local Code Integrity log.",
+    decision: "Record which policy blocked the request and preserve the activity ID. Follow the separate app incident from the case intake.",
+    control: "Keep App Control in enforcement and retain the Code Integrity records needed to investigate blocks.",
+    checks: [
+      { label: "Policy block", source: "StudVM • Code Integrity Operational", command: eventQuery("Microsoft-Windows-CodeIntegrity/Operational", [3077]), output: "09:02:11Z  3077  Record 1060\nMachine    STUDVM\nPolicy     Demo Workstation Policy\nFile       fixture.exe\nOutcome    Blocked", note: "3077 is an enforced App Control block. The scene stops the request at the policy boundary and shows the resulting event." },
+      { label: "Signature event", source: "StudVM • Code Integrity Operational", command: eventQuery("Microsoft-Windows-CodeIntegrity/Operational", [3089]), output: "09:02:11Z  3089  Record 1061\nFile       fixture.exe\nActivity   Matches record 1060\nSignatures 0", note: "Use the System Correlation ActivityID to match 3089 to the block. This sample has no signatures." },
+    ],
+  },
+  {
     id: "trace", label: "App", system: "application", action: "App server identified in case intake", tone: "signal", path: "intake",
     title: "Find the app server in the intake",
-    summary: "A supplied incident record names the app server as the destination of an unexpected service sign-in.",
+    summary: "A separate incident record names the app server as the destination of an unexpected service sign-in.",
     evidence: "Confirm the destination from the intake record, then review the server-side logon.",
     decision: "The service owner has no matching job. Keep the event and check the recorded storage dependency.",
     control: "Alert on service sign-ins from sources outside the approved inventory.",
@@ -119,6 +138,7 @@ export const stages = [
     control: "Review delegated roles and audit changes to sensitive objects.",
     checks: [
       { label: "Object change", source: "Directory • Security log", command: security(5136), output: "09:13:04Z  5136  Record 4021\nObject     Demo Services\nAttribute  nTSecurityDescriptor", note: "5136 records a directory change when the relevant auditing and object SACLs are set. The event points to the object; review the permissions snapshot for its effect." },
+      { label: "Trust inventory", source: "Operator PC • supplied trust inventory", trust: true, command: "Import-Csv '.\\case\\trust-inventory.csv' |\n  Select-Object Forest, Partner, Review", output: "Forest             Partner           Review\n------             -------           ------\nworkforce.example  services.example  In scope", note: "The supplied inventory records a trust relationship between the fictional forests. The line marks the reviewed relationship." },
       { label: "Scope diff", source: "Operator PC • captured review exports", command: "Compare-Object `\n  (Get-Content '.\\case\\allowed.txt') `\n  (Get-Content '.\\case\\observed.txt')",
         output: "InputObject                SideIndicator\n-----------                -------------\nExtra directory grant     =>", note: "The arrow marks an entry present in the observed review. The case owner verifies the difference before acting." },
     ],
