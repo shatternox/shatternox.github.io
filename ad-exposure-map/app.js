@@ -208,6 +208,12 @@ function renderDiscovery(animate) {
     label.hidden = !view.known.has(id);
     label.setAttribute("aria-pressed", String(id === step.system));
   });
+  stageButtons.forEach((button, stageIndex) => {
+    const pending = !view.known.has(stages[stageIndex].system) && stages[stageIndex].id !== "baseline";
+    button.querySelector("b").hidden = pending;
+    if (pending) button.setAttribute("aria-label", `Jump to stage ${stageIndex + 1}`);
+    else button.removeAttribute("aria-label");
+  });
   scene?.setStage(step, view);
   if (animate) replayMotion();
 }

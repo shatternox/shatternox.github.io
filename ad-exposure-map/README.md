@@ -2,14 +2,14 @@
 
 A fictional case with a local operator PC, an assigned StudVM, and five server roles. The map starts with the operator PC. The RDP stage adds StudVM, the assumed-breach start. Later stages add systems as the evidence identifies them.
 
-[Open the map](https://shatternox.github.io/ad-exposure-map/?v=3)
+[Open the map](https://shatternox.github.io/ad-exposure-map/?v=3.1)
 
 ## How to read the map
 
 - The PC is the local workspace for notes, case files, and the final report.
 - The RDP line goes from the operator PC to the assigned StudVM. The session begins with access already provided.
 - Later lines show where a case record leads. They represent case activity and evidence, including the final handoff to the PC.
-- **Play full case** opens the command panel and advances through every check. Pause to read an output, or pick a check to inspect its source and result. Rewinding the sequence restores the inventory as it stood at that point.
+- **Play full case** opens the command panel and advances through every check. Pause to read an output, or pick a check to inspect its source and result. Unknown systems and their stage labels stay hidden until discovery. Rewinding restores the inventory as it stood at that point.
 - **Replay motion** repeats the current connection or discovery. The map also works in 2D.
 
 ## Stage and evidence index
