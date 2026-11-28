@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive, fictional Active Directory investigation from workstation baseline to remediation verification.">
+  <meta name="theme-color" content="#0a1012">
+  <link rel="canonical" href="https://shatternox.github.io/ad-exposure-map/">
+  <title>Active Directory Exposure Map | Shatternox</title>
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#investigation">Skip to the investigation</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="https://shatternox.github.io/"><span class="brand-mark" aria-hidden="true"></span>SHATTERNOX</a>
+      <span class="header-divider" aria-hidden="true"></span>
+      <span class="header-section">Security research</span>
+      <a class="portfolio" href="https://shatternox.github.io/#credentials">Portfolio</a>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <div class="intro">
+      <div>
+        <p class="eyebrow"><span class="signal-dot" aria-hidden="true"></span> Synthetic case study</p>
+        <h1>Active Directory<br><span>exposure map.</span></h1>
+      </div>
+      <div class="intro-context">
+        <p>Follow a fictional identity investigation from a workstation sign-in to a verified directory repair.</p>
+        <dl class="scope"><div><dt>Systems</dt><dd>03</dd></div><div><dt>Stages</dt><dd>06</dd></div><div><dt>Entry point</dt><dd>Workstation</dd></div></dl>
+      </div>
+    </div>
+
+    <section class="workspace" id="investigation" aria-label="Interactive investigation">
+      <section class="map panel" aria-labelledby="map-title">
+        <div class="panel-top">
+          <h2 id="map-title">System topology</h2>
+          <div class="mode" role="group" aria-label="Map view">
+            <button id="mode-3d" type="button" aria-pressed="false" disabled>3D</button>
+            <button id="mode-2d" type="button" aria-pressed="true">2D</button>
+          </div>
+        </div>
+        <div class="map-stage" id="map-stage" data-view="2d" data-state="investigating">
+          <div id="scene" aria-hidden="true"></div>
+          <div class="flat-track" aria-hidden="true"><i data-edge="0"></i><i data-edge="1"></i></div>
+          <div class="map-corner"><span>IDENTITY REVIEW</span><span id="map-phase">ENTRY / BASELINE</span></div>
+          <div class="nodes" role="group" aria-label="Fictional systems"></div>
+          <div class="view-tools" role="group" aria-label="3D camera" hidden>
+            <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+            <button type="button" id="reset-view" aria-label="Reset camera" title="Reset camera">⟲</button>
+          </div>
+        </div>
+        <div class="map-footer">
+          <div class="legend"><span><i></i> Reviewed link</span><span><i></i> Active system</span></div>
+          <p id="view-hint">Select a system to inspect it</p>
+        </div>
+      </section>
+
+      <section class="timeline panel" aria-labelledby="timeline-title">
+        <div class="panel-top">
+          <h2 id="timeline-title">Investigation sequence</h2>
+          <button type="button" class="tour" id="tour" aria-pressed="false"><span aria-hidden="true"></span><b>Play sequence</b></button>
+        </div>
+        <ol id="timeline"></ol>
+      </section>
+
+      <section class="inspector panel" aria-labelledby="step-title">
+        <div class="panel-top">
+          <h2>Stage details</h2>
+          <span class="step-count" id="step-count">01 / 06</span>
+        </div>
+        <div class="step-body" id="step-body">
+          <p class="eyebrow" id="step-location"></p>
+          <h3 id="step-title">Baseline the workstation</h3>
+          <p class="step-summary" id="step-summary"></p>
+          <dl class="step-evidence">
+            <div><dt>What to verify</dt><dd id="step-evidence"></dd></div>
+            <div><dt>Decision</dt><dd id="step-decision"></dd></div>
+            <div><dt>Control</dt><dd id="step-control"></dd></div>
+          </dl>
+        </div>
+        <div class="step-controls">
+          <button type="button" class="secondary" id="previous" disabled>Previous</button>
+          <a class="query-link" href="#analyst-notes">Log query</a>
+          <button type="button" class="primary" id="next">Next stage</button>
+        </div>
+      </section>
+
+    </section>
+    <p class="visually-hidden" id="announcement" role="status"></p>
+
+    <section class="notebook" id="analyst-notes" aria-labelledby="notes-title">
+      <div class="notes-intro">
+        <p class="eyebrow">Defender's notebook</p>
+        <h2 id="notes-title">Validate the signal.</h2>
+        <p>Use the selected stage’s read-only query on an authorized Windows log source. Match the query window to the case and record any gaps in audit coverage.</p>
+        <ul class="references">
+          <li><a href="https://learn.microsoft.com/defender-for-identity/deploy/configure-windows-event-collection">Windows audit configuration</a></li>
+          <li><a href="https://learn.microsoft.com/windows-server/identity/ad-ds/plan/appendix-l--events-to-monitor">Windows security event reference</a></li>
+          <li><a href="https://github.com/shatternox/cyber-stuff/tree/main/ad-exposure-map">Source and analyst walkthrough</a></li>
+        </ul>
+      </div>
+      <div class="query panel">
+        <div class="panel-top">
+          <h3 id="query-title">Read-only PowerShell</h3>
+          <button type="button" class="secondary" id="copy-query">Copy query</button>
+        </div>
+        <pre aria-labelledby="query-title"><code id="query"></code></pre>
+        <p id="query-note"></p>
+        <p id="copy-status" class="visually-hidden" role="status"></p>
+      </div>
+    </section>
+    <noscript><p>This map requires JavaScript. <a href="https://github.com/shatternox/cyber-stuff/tree/main/ad-exposure-map">Read the text walkthrough</a>.</p></noscript>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell"><span>Shatternox · Security research</span><p>All systems, events, and relationships in this case study are fictional.</p></div>
+  </footer>
+</body>
+</html>
