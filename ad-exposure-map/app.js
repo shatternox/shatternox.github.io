@@ -30,7 +30,7 @@ let scene;
 let explicitView = false;
 let motionTimer = 0;
 let copyTimer = 0;
-let playFrame = 0;
+let playbackTimer = 0;
 let playState = "idle";
 let checkStarted = 0;
 let checkElapsed = 0;
@@ -179,6 +179,7 @@ function refreshPlayback() {
     playing: "Pause", paused: "Resume", complete: "Replay full case", idle: "Play full case",
   })[playState];
   byId("play-status").textContent = playState === "complete" ? "Case complete" : `${index + 1} / ${stages.length}`;
+  byId("play-time").hidden = playState === "idle" || playState === "complete";
 }
 
 function renderDiscovery(animate) {
@@ -209,7 +210,9 @@ function renderDiscovery(animate) {
     label.setAttribute("aria-pressed", String(id === step.system));
   });
   stageButtons.forEach((button, stageIndex) => {
-    const pending = !view.known.has(stages[stageIndex].system) && stages[stageIndex].id !== "baseline";
+    const stage = stages[stageIndex];
+    const genericLabel = stage.id === "baseline" || stage.id === "verify";
+    const pending = !genericLabel && !view.known.has(stage.system);
     button.querySelector("b").hidden = pending;
     if (pending) button.setAttribute("aria-label", `Jump to stage ${stageIndex + 1}`);
     else button.removeAttribute("aria-label");
@@ -233,6 +236,7 @@ function selectCheck(next, { animate = true } = {}) {
   byId("logs-panel").scrollTop = 0;
   if (checkNav.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest", inline: "nearest" });
   renderDiscovery(animate);
+  if (playState === "playing" || playState === "paused") updatePlaybackProgress(checkElapsed);
 }
 
 function selectStage(next, { updateUrl = true, announce = true, animate = true } = {}) {
@@ -329,7 +333,7 @@ timeline.addEventListener("keydown", (event) => {
 });
 
 function resetPlayback() {
-  cancelAnimationFrame(playFrame);
+  clearTimeout(playbackTimer);
   playState = "idle";
   checkElapsed = 0;
   sequence.style.removeProperty("--stage-progress");
@@ -343,35 +347,45 @@ function jumpTo(next) {
 
 function pausePlayback() {
   if (playState !== "playing") return;
-  cancelAnimationFrame(playFrame);
+  clearTimeout(playbackTimer);
   checkElapsed = Math.min(checkDuration, performance.now() - checkStarted);
   playState = "paused";
   stopMotion();
   refreshPlayback();
+  updatePlaybackProgress(checkElapsed);
 }
 
-function tickPlayback(now) {
-  const elapsed = Math.max(0, now - checkStarted);
+function updatePlaybackProgress(elapsed) {
   const checks = stages[index].checks.length;
+  const remainingSeconds = Math.ceil(Math.max(0, checkDuration - elapsed) / 1000);
+  const text = `Check ${checkIndex + 1}/${checks} · ${remainingSeconds}s`;
+  const clock = byId("play-time");
+  if (clock.textContent !== text) clock.textContent = text;
   sequence.style.setProperty("--stage-progress", `${(checkIndex + Math.min(1, elapsed / checkDuration)) / checks * 100}%`);
+}
+
+function tickPlayback() {
+  if (playState !== "playing") return;
+  const now = performance.now();
+  let elapsed = Math.max(0, now - checkStarted);
   if (elapsed >= checkDuration) {
-    if (checkIndex + 1 < checks) {
-      checkStarted = now;
-      selectCheck(checkIndex + 1);
-    } else if (index + 1 < stages.length) {
-      checkStarted = now;
-      selectStage(index + 1);
-      sequence.style.setProperty("--stage-progress", "0%");
-    } else {
+    const checks = stages[index].checks.length;
+    if (checkIndex + 1 >= checks && index + 1 >= stages.length) {
+      updatePlaybackProgress(checkDuration);
       playState = "complete";
       stopMotion();
       refreshPlayback();
       return;
     }
+    checkStarted = now;
+    checkElapsed = 0;
+    elapsed = 0;
+    if (checkIndex + 1 < checks) selectCheck(checkIndex + 1);
+    else selectStage(index + 1);
   }
-  playFrame = requestAnimationFrame(tickPlayback);
+  updatePlaybackProgress(elapsed);
+  playbackTimer = setTimeout(tickPlayback, 150);
 }
-
 tour.addEventListener("click", () => {
   if (playState === "playing") {
     pausePlayback();
@@ -386,7 +400,7 @@ tour.addEventListener("click", () => {
   checkStarted = performance.now() - checkElapsed;
   refreshPlayback();
   replayMotion();
-  playFrame = requestAnimationFrame(tickPlayback);
+  tickPlayback();
 });
 
 byId("jump-map").addEventListener("click", () => byId("map-title").scrollIntoView({ block: "start" }));
@@ -396,10 +410,8 @@ byId("jump-logs").addEventListener("click", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    pausePlayback();
-    stopMotion();
-  }
+  if (document.hidden) stopMotion();
+  else if (playState === "playing") replayMotion();
 });
 
 function updateMotionPreference() {

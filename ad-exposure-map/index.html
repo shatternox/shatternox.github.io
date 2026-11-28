@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#141614">
   <link rel="canonical" href="https://shatternox.github.io/ad-exposure-map/">
   <title>Active Directory exposure map | Shatternox</title>
-  <link rel="stylesheet" href="./site.css?v=3">
-  <script type="module" src="./app.js?v=3.1"></script>
+  <link rel="stylesheet" href="./site.css?v=3.2">
+  <script type="module" src="./app.js?v=3.2"></script>
 </head>
 <body>
   <a class="skip" href="#investigation">Skip to the investigation</a>
@@ -36,7 +36,10 @@
         <ol id="timeline"></ol>
         <div class="play-slot">
           <div class="play-controls">
-            <span id="play-status">1 / 10</span>
+            <div class="play-readout">
+              <span id="play-status">1 / 10</span>
+              <span id="play-time" hidden></span>
+            </div>
             <div class="play-jumps" role="group" aria-label="Jump to">
               <button type="button" class="quiet-button" id="jump-map">Map</button>
               <button type="button" class="quiet-button" id="jump-logs">Output</button>
