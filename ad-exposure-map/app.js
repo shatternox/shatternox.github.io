@@ -1,72 +1,111 @@
-import { systems, stages } from "./case-data.js?v=2";
+import { systems, paths, stages } from "./case-data.js?v=3";
 
 const byId = (id) => document.getElementById(id);
 const map = byId("map-stage");
-const cameraTools = map.querySelector(".view-tools");
-const track = [...map.querySelectorAll("[data-edge]")];
+const tools3D = map.querySelector(".view-tools");
+const flat = map.querySelector(".flat-track");
 const timeline = byId("timeline");
 const sequence = timeline.closest(".sequence");
 const workspace = byId("investigation");
 const tour = byId("tour");
 const mode3D = byId("mode-3d");
 const mode2D = byId("mode-2d");
-const copyButton = byId("copy-query");
+const checkNav = byId("check-nav");
+const copy = byId("copy-query");
 const replay = byId("replay-motion");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const tabs = [byId("tab-case"), byId("tab-logs")];
-const stageDuration = 18000;
+const checkDuration = 14500;
+const systemById = new Map(systems.map((system) => [system.id, system]));
+
+const rdpLabel = document.createElement("span");
+rdpLabel.className = "rdp-label";
+rdpLabel.textContent = "RDP";
+rdpLabel.hidden = true;
+map.append(rdpLabel);
 
 let index = 0;
+let checkIndex = 0;
 let scene;
 let explicitView = false;
 let motionTimer = 0;
 let copyTimer = 0;
 let playFrame = 0;
 let playState = "idle";
-let stageStarted = 0;
-let stageElapsed = 0;
+let checkStarted = 0;
+let checkElapsed = 0;
+
+function makeButton(parent, className, name) {
+  const button = document.createElement("button");
+  button.type = "button";
+  if (className) button.className = className;
+  if (name) button.textContent = name;
+  parent.append(button);
+  return button;
+}
 
 const labels = systems.map((system) => {
-  const label = document.createElement("button");
-  label.type = "button";
-  label.className = "map-node";
+  const label = makeButton(map.querySelector(".nodes"), "map-node");
   label.setAttribute("aria-label", system.label);
-
+  label.title = `${system.label}: ${system.role}`;
+  label.dataset.system = system.id;
   const mark = document.createElement("span");
   mark.className = "node-mark";
   mark.textContent = system.code;
-
   const words = document.createElement("span");
   const title = document.createElement("b");
+  const short = document.createElement("span");
+  short.className = "compact-name";
   const role = document.createElement("small");
+  title.className = "full-name";
   title.textContent = system.label;
+  short.textContent = system.short;
   role.textContent = system.role;
-  words.append(title, role);
+  words.append(title, short, role);
   label.append(mark, words);
-  label.addEventListener("click", () => selectSystem(system));
-  map.querySelector(".nodes").append(label);
+  label.addEventListener("click", () => selectSystem(system.id));
   return label;
 });
 
-function selectSystem(system) {
-  if (stages[index].system === system.id) {
-    replayMotion();
-  } else {
-    jumpTo(stages.findIndex((stage) => stage.system === system.id));
-  }
-}
+const flatEdges = paths.map((path) => {
+  const edge = document.createElement("div");
+  edge.dataset.edge = path.id;
+  edge.append(document.createElement("i"));
+  flat.append(edge);
+  return edge;
+});
 
-const stepButtons = stages.map((stage, chapter) => {
+function flatLayout() {
+  const width = map.clientWidth;
+  const height = map.clientHeight;
+  labels.forEach((label, i) => {
+    const [x, y] = systems[i].flat;
+    label.style.setProperty("--flat-x", `${x}%`);
+    label.style.setProperty("--flat-y", `${y}%`);
+  });
+  flatEdges.forEach((edge, i) => {
+    const route = paths[i];
+    const [fromX, fromY] = systemById.get(route.from).flat;
+    const [toX, toY] = systemById.get(route.to).flat;
+    const dx = (toX - fromX) * width / 100;
+    const dy = (toY - fromY) * height / 100;
+    edge.style.left = `${fromX}%`;
+    edge.style.top = `${fromY}%`;
+    edge.style.width = `${Math.hypot(dx, dy)}px`;
+    edge.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  });
+}
+new ResizeObserver(flatLayout).observe(map);
+
+const stageButtons = stages.map((stage, index) => {
   const item = document.createElement("li");
-  const button = document.createElement("button");
-  button.type = "button";
+  const button = makeButton(item);
   const number = document.createElement("span");
   const label = document.createElement("b");
-  number.textContent = String(chapter + 1).padStart(2, "0");
+  number.textContent = String(index + 1).padStart(2, "0");
   label.textContent = stage.label;
   button.append(number, label);
-  button.addEventListener("click", () => jumpTo(chapter));
-  item.append(button);
+  button.addEventListener("click", () => jumpTo(index));
   timeline.append(item);
   return button;
 });
@@ -85,11 +124,37 @@ tabs.forEach((tab) => {
   tab.addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const target = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1] : tabs.find((item) => item !== tab);
-    setTab(target);
-    target.focus();
+    const destination = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1] : tabs.find((item) => item !== tab);
+    setTab(destination);
+    destination.focus();
   });
 });
+
+function getDiscovery(stageIndex, commandIndex) {
+  const known = new Set();
+  const routes = new Set();
+  for (const [i, step] of stages.entries()) {
+    if (i > stageIndex) break;
+    known.add(step.system);
+    if (step.path) routes.add(step.path);
+    const checks = i === stageIndex ? step.checks.slice(0, commandIndex + 1) : step.checks;
+    checks.forEach(({ reveals = [], revealPath }) => {
+      reveals.forEach((id) => known.add(id));
+      if (revealPath) routes.add(revealPath);
+    });
+  }
+  return { known, routes };
+}
+
+function currentView() {
+  const step = stages[index];
+  const check = step.checks[checkIndex];
+  return {
+    ...getDiscovery(index, checkIndex),
+    path: check.revealPath || step.path,
+    blocked: step.id === "contain" || step.id === "verify" || step.id === "handoff",
+  };
+}
 
 function stopMotion() {
   clearTimeout(motionTimer);
@@ -100,8 +165,8 @@ function stopMotion() {
 function replayMotion() {
   if (reducedMotion.matches || document.hidden) return;
   stopMotion();
-  if (map.dataset.view === "2d") void map.offsetWidth;
   const loop = playState === "playing";
+  if (map.dataset.view === "2d") void map.offsetWidth;
   map.dataset.motion = loop ? "loop" : "playing";
   scene?.replay({ loop });
   if (!loop) motionTimer = setTimeout(() => { delete map.dataset.motion; }, 4300);
@@ -113,17 +178,62 @@ function refreshPlayback() {
   tour.querySelector("span").textContent = ({
     playing: "Pause", paused: "Resume", complete: "Replay full case", idle: "Play full case",
   })[playState];
-  const position = `${index + 1} / ${stages.length}`;
-  byId("play-status").textContent = playState === "complete" ? "Case complete" : position;
+  byId("play-status").textContent = playState === "complete" ? "Case complete" : `${index + 1} / ${stages.length}`;
+}
+
+function renderDiscovery(animate) {
+  const step = stages[index];
+  const check = step.checks[checkIndex];
+  const view = currentView();
+  const previous = checkIndex > 0 ? getDiscovery(index, checkIndex - 1).known
+    : index > 0 ? getDiscovery(index - 1, stages[index - 1].checks.length - 1).known : new Set();
+  const identified = [...view.known].filter((id) => !previous.has(id)).map((id) => systemById.get(id).label);
+  map.dataset.state = step.tone;
+  map.parentElement.dataset.state = step.tone;
+  byId("map-phase").textContent = systemById.get(step.system).label;
+  byId("map-action").textContent = check.revealPath
+    ? paths.find(({ id }) => id === check.revealPath).label : step.action;
+  const count = `${view.known.size} ${view.known.size === 1 ? "system" : "systems"} known`;
+  byId("map-discovery").textContent = identified.length ? `${count} · New: ${identified.join(", ")}` : count;
+  byId("blocked-legend").hidden = !view.blocked;
+  rdpLabel.hidden = !view.routes.has("rdp");
+  flatEdges.forEach((edge, i) => {
+    const { id } = paths[i];
+    edge.hidden = !view.routes.has(id);
+    edge.classList.toggle("current", view.path === id);
+    edge.classList.toggle("blocked", view.blocked && id === "grant");
+  });
+  labels.forEach((label, i) => {
+    const { id } = systems[i];
+    label.hidden = !view.known.has(id);
+    label.setAttribute("aria-pressed", String(id === step.system));
+  });
+  scene?.setStage(step, view);
+  if (animate) replayMotion();
+}
+
+function selectCheck(next, { animate = true } = {}) {
+  const check = stages[index].checks[next];
+  if (!check) return;
+  checkIndex = next;
+  [...checkNav.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === next)));
+  byId("query-source").textContent = check.source;
+  byId("query").textContent = check.command;
+  byId("expected-output").textContent = check.output;
+  byId("query-note").textContent = check.note;
+  clearTimeout(copyTimer);
+  copy.textContent = "Copy command";
+  byId("copy-status").textContent = "";
+  byId("logs-panel").scrollTop = 0;
+  if (checkNav.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest", inline: "nearest" });
+  renderDiscovery(animate);
 }
 
 function selectStage(next, { updateUrl = true, announce = true, animate = true } = {}) {
   const step = stages[next];
   if (!step) return;
   index = next;
-  const systemIndex = systems.findIndex((item) => item.id === step.system);
-  const system = systems[systemIndex];
-
+  const system = systemById.get(step.system);
   byId("step-count").textContent = `${index + 1} / ${stages.length}`;
   byId("step-location").textContent = system.label;
   byId("step-title").textContent = step.title;
@@ -131,46 +241,40 @@ function selectStage(next, { updateUrl = true, announce = true, animate = true }
   byId("step-evidence").textContent = step.evidence;
   byId("step-decision").textContent = step.decision;
   byId("step-control").textContent = step.control;
-  byId("map-phase").textContent = `${systemIndex + 1} / ${systems.length}  ·  ${system.label}`;
-  byId("map-action").textContent = step.action;
-  byId("query-source").textContent = step.source;
-  byId("query").textContent = [
-    "Get-WinEvent -FilterHashtable @{",
-    "    LogName = 'Security'",
-    `    Id = ${step.events.join(", ")}`,
-    "    StartTime = (Get-Date).AddHours(-24)",
-    "} -MaxEvents 100 |",
-    "    Select-Object TimeCreated, Id,",
-    "        RecordId, MachineName, Message",
-  ].join("\n");
-  byId("expected-output").textContent = step.output.join("\n");
-  byId("query-note").textContent = step.queryNote;
-  clearTimeout(copyTimer);
-  copyButton.textContent = "Copy command";
-  byId("copy-status").textContent = "";
-  byId("logs-panel").scrollTop = 0;
 
-  const blocked = ["contained", "verified"].includes(step.tone);
-  map.dataset.state = step.tone;
-  byId("blocked-legend").hidden = !blocked;
-  track.forEach((edge, edgeIndex) => {
-    edge.classList.toggle("reviewed", edgeIndex < systemIndex);
-    edge.classList.toggle("current", edgeIndex === step.path);
-    edge.classList.toggle("blocked", blocked && edgeIndex === 1);
+  checkNav.replaceChildren();
+  step.checks.forEach((check, i) => {
+    const button = makeButton(checkNav, "", `${i + 1} ${check.label}`);
+    button.addEventListener("click", () => {
+      pausePlayback();
+      checkElapsed = 0;
+      selectCheck(i);
+    });
   });
-  labels.forEach((label, labelIndex) => label.setAttribute("aria-pressed", String(labelIndex === systemIndex)));
-  stepButtons.forEach((button, buttonIndex) => {
-    button.toggleAttribute("data-past", buttonIndex < index);
-    if (index === buttonIndex) button.setAttribute("aria-current", "step");
+  stageButtons.forEach((button, i) => {
+    button.toggleAttribute("data-past", i < index);
+    if (index === i) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   });
   byId("previous").disabled = index === 0;
   byId("next").textContent = index === stages.length - 1 ? "Back to start" : "Next stage";
   refreshPlayback();
-  scene?.setStage(step, systemIndex);
-  if (animate) replayMotion();
+  selectCheck(0, { animate });
   if (updateUrl) history.replaceState(null, "", `#stage-${step.id}`);
   if (announce) byId("announcement").textContent = `Stage ${index + 1} of ${stages.length}. ${system.label}. ${step.title}.`;
+}
+
+function selectSystem(id) {
+  if (stages[index].system === id) {
+    replayMotion();
+    return;
+  }
+  const target = stages.findIndex((step) => step.system === id);
+  if (target >= 0) {
+    const hadFocus = labels.some((label) => label === document.activeElement);
+    jumpTo(target);
+    if (hadFocus) stageButtons[target].focus({ preventScroll: true });
+  }
 }
 
 function openView(view) {
@@ -178,7 +282,7 @@ function openView(view) {
   map.dataset.view = view;
   mode3D.setAttribute("aria-pressed", String(using3D));
   mode2D.setAttribute("aria-pressed", String(!using3D));
-  cameraTools.hidden = !using3D;
+  tools3D.hidden = !using3D;
   byId("view-hint").textContent = using3D ? "Drag to rotate" : "Select a system";
   scene?.setVisible(using3D);
   if (playState !== "paused") replayMotion();
@@ -204,7 +308,7 @@ byId("previous").addEventListener("click", () => {
 byId("next").addEventListener("click", () => jumpTo((index + 1) % stages.length));
 
 timeline.addEventListener("keydown", (event) => {
-  const focused = stepButtons.indexOf(event.target);
+  const focused = stageButtons.indexOf(event.target);
   if (focused === -1) return;
   let target;
   switch (event.key) {
@@ -215,13 +319,13 @@ timeline.addEventListener("keydown", (event) => {
     default: return;
   }
   event.preventDefault();
-  stepButtons[target].focus();
+  stageButtons[target].focus();
 });
 
 function resetPlayback() {
   cancelAnimationFrame(playFrame);
   playState = "idle";
-  stageElapsed = 0;
+  checkElapsed = 0;
   sequence.style.removeProperty("--stage-progress");
   refreshPlayback();
 }
@@ -234,25 +338,30 @@ function jumpTo(next) {
 function pausePlayback() {
   if (playState !== "playing") return;
   cancelAnimationFrame(playFrame);
-  stageElapsed = Math.min(stageDuration, performance.now() - stageStarted);
+  checkElapsed = Math.min(checkDuration, performance.now() - checkStarted);
   playState = "paused";
   stopMotion();
   refreshPlayback();
 }
 
 function tickPlayback(now) {
-  const elapsed = Math.max(0, now - stageStarted);
-  sequence.style.setProperty("--stage-progress", `${Math.min(100, elapsed / stageDuration * 100)}%`);
-  if (elapsed >= stageDuration) {
-    if (index === stages.length - 1) {
+  const elapsed = Math.max(0, now - checkStarted);
+  const checks = stages[index].checks.length;
+  sequence.style.setProperty("--stage-progress", `${(checkIndex + Math.min(1, elapsed / checkDuration)) / checks * 100}%`);
+  if (elapsed >= checkDuration) {
+    if (checkIndex + 1 < checks) {
+      checkStarted = now;
+      selectCheck(checkIndex + 1);
+    } else if (index + 1 < stages.length) {
+      checkStarted = now;
+      selectStage(index + 1);
+      sequence.style.setProperty("--stage-progress", "0%");
+    } else {
       playState = "complete";
       stopMotion();
       refreshPlayback();
       return;
     }
-    stageStarted = now;
-    sequence.style.setProperty("--stage-progress", "0%");
-    selectStage(index + 1);
   }
   playFrame = requestAnimationFrame(tickPlayback);
 }
@@ -263,30 +372,28 @@ tour.addEventListener("click", () => {
     return;
   }
   if (playState !== "paused") {
-    stageElapsed = 0;
+    checkElapsed = 0;
     selectStage(0, { animate: false });
   }
   setTab(tabs[1]);
   playState = "playing";
-  stageStarted = performance.now() - stageElapsed;
+  checkStarted = performance.now() - checkElapsed;
   refreshPlayback();
   replayMotion();
   playFrame = requestAnimationFrame(tickPlayback);
 });
 
-byId("jump-map").addEventListener("click", () => {
-  byId("map-title").scrollIntoView({ block: "start" });
-});
-
+byId("jump-map").addEventListener("click", () => byId("map-title").scrollIntoView({ block: "start" }));
 byId("jump-logs").addEventListener("click", () => {
   setTab(tabs[1]);
   byId("step-title").scrollIntoView({ block: "start" });
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) return;
-  pausePlayback();
-  stopMotion();
+  if (document.hidden) {
+    pausePlayback();
+    stopMotion();
+  }
 });
 
 function updateMotionPreference() {
@@ -296,18 +403,18 @@ function updateMotionPreference() {
 reducedMotion.addEventListener("change", updateMotionPreference);
 updateMotionPreference();
 
-copyButton.addEventListener("click", async () => {
+copy.addEventListener("click", async () => {
   const code = byId("query");
-  const source = code.textContent;
+  const text = code.textContent;
   try {
-    await navigator.clipboard.writeText(source);
-    if (code.textContent !== source) return;
-    copyButton.textContent = "Copied";
+    await navigator.clipboard.writeText(text);
+    if (code.textContent !== text) return;
+    copy.textContent = "Copied";
     byId("copy-status").textContent = "Command copied.";
     clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => { copyButton.textContent = "Copy command"; }, 1800);
+    copyTimer = setTimeout(() => { copy.textContent = "Copy command"; }, 1800);
   } catch {
-    if (code.textContent !== source) return;
+    if (code.textContent !== text) return;
     const range = document.createRange();
     range.selectNodeContents(code);
     const selection = window.getSelection();
@@ -318,9 +425,9 @@ copyButton.addEventListener("click", async () => {
 });
 
 function loadLink() {
-  const chapter = stages.findIndex((stage) => location.hash === `#stage-${stage.id}`);
-  if (chapter === -1) return false;
-  selectStage(chapter, { updateUrl: false });
+  const target = stages.findIndex((stage) => location.hash === `#stage-${stage.id}`);
+  if (target === -1) return false;
+  selectStage(target, { updateUrl: false });
   return true;
 }
 
@@ -334,17 +441,16 @@ async function load3D() {
   function unavailable() {
     mode3D.disabled = true;
     mode3D.title = "WebGL unavailable";
-    if (document.activeElement === mode3D || cameraTools.contains(document.activeElement)) mode2D.focus();
+    if (document.activeElement === mode3D || tools3D.contains(document.activeElement)) mode2D.focus();
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js?v=2");
+    const { createScene } = await import("./scene.js?v=3");
     scene = createScene({
-      stage: map, mount: byId("scene"), systems, labels, reducedMotion,
-      onSystemSelect: (systemIndex) => selectSystem(systems[systemIndex]),
-      onUnavailable: unavailable,
+      stage: map, mount: byId("scene"), systems, paths, labels, rdpLabel, reducedMotion,
+      onSystemSelect: selectSystem, onUnavailable: unavailable,
     });
-    scene.setStage(stages[index], systems.findIndex((system) => system.id === stages[index].system));
+    scene.setStage(stages[index], currentView());
     mode3D.disabled = false;
     if (!explicitView) openView("3d");
   } catch (error) {

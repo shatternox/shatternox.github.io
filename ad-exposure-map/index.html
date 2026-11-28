@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#141614">
   <link rel="canonical" href="https://shatternox.github.io/ad-exposure-map/">
   <title>Active Directory exposure map | Shatternox</title>
-  <link rel="stylesheet" href="./site.css?v=2">
-  <script type="module" src="./app.js?v=2"></script>
+  <link rel="stylesheet" href="./site.css?v=3">
+  <script type="module" src="./app.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#investigation">Skip to the investigation</a>
@@ -28,7 +28,7 @@
         <p class="eyebrow">Fictional investigation</p>
         <h1>Active Directory <span>exposure map</span></h1>
       </div>
-      <p class="intro-detail">An unexpected service sign-in leads to an unapproved directory grant. The case covers three systems in six stages.</p>
+      <p class="intro-detail">Start on the operator PC. Open the assigned RDP session on StudVM. The map fills in as each new system appears in the evidence.</p>
     </header>
 
     <section class="workspace" id="investigation" aria-label="Active Directory investigation">
@@ -36,7 +36,7 @@
         <ol id="timeline"></ol>
         <div class="play-slot">
           <div class="play-controls">
-            <span id="play-status" aria-label="Stage position">1 / 6</span>
+            <span id="play-status">1 / 10</span>
             <div class="play-jumps" role="group" aria-label="Jump to">
               <button type="button" class="quiet-button" id="jump-map">Map</button>
               <button type="button" class="quiet-button" id="jump-logs">Output</button>
@@ -57,16 +57,15 @@
             </div>
           </div>
         </div>
+        <div class="map-readout">
+          <p class="eyebrow" id="map-phase">Operator PC</p>
+          <p id="map-action">Local case workspace</p>
+          <p id="map-discovery" aria-live="polite">1 system known</p>
+        </div>
         <div class="map-stage" id="map-stage" data-view="2d" data-state="baseline">
           <div id="scene" aria-hidden="true"></div>
-          <div class="flat-track" aria-hidden="true">
-            <div data-edge="0"><i></i></div><div data-edge="1"><i></i></div>
-          </div>
-          <div class="map-readout">
-            <p class="eyebrow" id="map-phase">Workstation</p>
-            <p id="map-action">Expected sign-in</p>
-          </div>
-          <div class="nodes" role="group" aria-label="Fictional systems"></div>
+          <div class="flat-track" aria-hidden="true"></div>
+          <div class="nodes" role="group" aria-label="Discovered systems"></div>
           <div class="view-tools" role="group" aria-label="3D camera" hidden>
             <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
             <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
@@ -74,16 +73,16 @@
           </div>
         </div>
         <div class="map-footer">
-          <div class="legend"><span><i></i> Active system</span><span><i></i> Evidence path</span><span id="blocked-legend" hidden><i></i> Grant removed</span></div>
+          <div class="legend"><span><i></i> Active system</span><span><i></i> Case route</span><span id="blocked-legend" hidden><i></i> Grant removed</span></div>
           <p id="view-hint">Select a system</p>
         </div>
       </section>
 
       <section class="inspector panel" aria-labelledby="step-title">
         <div class="case-title">
-          <div><span class="eyebrow" id="step-location">Workstation</span><span id="step-count">1 / 6</span></div>
-          <h2 id="step-title">Baseline the workstation</h2>
-          <p id="step-summary">The user signs in from their assigned workstation.</p>
+          <div><span class="eyebrow" id="step-location">Operator PC</span><span id="step-count">1 / 10</span></div>
+          <h2 id="step-title">Start at the operator PC</h2>
+          <p id="step-summary">The operator PC holds the notes, intake files, and evidence.</p>
         </div>
         <div class="case-tabs" role="tablist" aria-label="Stage details">
           <button type="button" id="tab-case" role="tab" aria-selected="true" aria-controls="case-panel">Case notes</button>
@@ -97,6 +96,7 @@
           </dl>
         </div>
         <div class="case-content" id="logs-panel" role="tabpanel" aria-labelledby="tab-logs" tabindex="0" hidden>
+          <div class="check-nav" role="group" aria-label="Checks in this stage" id="check-nav"></div>
           <div class="log-source"><span>Run on</span><b id="query-source"></b></div>
           <div class="terminal">
             <div class="terminal-bar">
@@ -123,7 +123,7 @@
   </main>
   <footer class="site-footer">
     <div class="shell">
-      <p>Fictional systems, events, and outputs.</p>
+      <p>Fictional systems, evidence, and outputs. Lines show case activity.</p>
       <div>
         <a href="https://learn.microsoft.com/defender-for-identity/deploy/configure-windows-event-collection">Audit setup</a>
         <a href="https://learn.microsoft.com/windows-server/identity/ad-ds/plan/appendix-l--events-to-monitor">Windows event reference</a>

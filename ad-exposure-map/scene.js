@@ -12,7 +12,7 @@ const visited = 0x9cab70;
 const blockedColor = 0xf29f7b;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 
-export function createScene({ stage, mount, systems, labels, reducedMotion, onSystemSelect, onUnavailable }) {
+export function createScene({ stage, mount, systems, paths, labels, rdpLabel, reducedMotion, onSystemSelect, onUnavailable }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 80);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -33,7 +33,7 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
   rimLight.position.set(8, 5, -8);
   scene.add(key, rimLight);
 
-  const grid = new THREE.GridHelper(29, 43, 0x56674a, 0x4e6048);
+  const grid = new THREE.GridHelper(34, 50, 0x56674a, 0x4e6048);
   grid.position.y = -0.57;
   grid.material.transparent = true;
   grid.material.opacity = 0.52;
@@ -119,8 +119,41 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
     parent.add(core);
   }
 
-  const modelBuilders = [laptop, server, directory];
-  const models = systems.map((system, index) => {
+  function student(parent) {
+    laptop(parent);
+    box(parent, [2.05, 0.11, 1.5], [0, 0.32, 0], 0x427b6b, 0x95dfbd);
+  }
+
+  function files(parent) {
+    for (let i = 0; i < 3; i++) {
+      const y = 0.53 + i * 0.43;
+      box(parent, [1.64, 0.37, 1.2], [0, y, 0], 0x50624a);
+      box(parent, [0.74, 0.07, 0.04], [0.1, y, 0.62], 0x9aa96b);
+    }
+  }
+
+  function collector(parent) {
+    server(parent);
+    for (const x of [-0.84, 0.84]) {
+      box(parent, [0.22, 1.88, 0.75], [x, 1.28, -0.16], 0x354f53, 0x8cb9b3);
+    }
+  }
+
+  function validation(parent) {
+    box(parent, [1.62, 0.34, 1.13], [0, 0.51, 0], 0x3b604c);
+    box(parent, [1.35, 0.72, 0.27], [0, 1.07, -0.18], 0x557c56);
+    box(parent, [1.13, 0.50, 0.05], [0, 1.09, -0.02], 0x253b30, 0xb6d58b);
+    parent.add(line([
+      new THREE.Vector3(-0.33, 1.05, 0.009),
+      new THREE.Vector3(-0.17, 0.96, 0.009),
+      new THREE.Vector3(0.19, 1.24, 0.009),
+    ], new THREE.LineBasicMaterial({ color: 0xcfffa5 })));
+  }
+
+  const modelBuilders = { laptop, student, server, files, collector, directory, validation };
+  const modelHeights = { laptop: 2.15, student: 2.15, server: 2.9, files: 2.25, collector: 2.9, directory: 3.18, validation: 2.12 };
+  const systemById = new Map(systems.map((system) => [system.id, system]));
+  const models = systems.map((system) => {
     const group = new THREE.Group();
     group.position.set(...system.position);
     scene.add(group);
@@ -138,15 +171,15 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
       group.add(line([1.84, tick % 2 ? 1.94 : 2.05].map((radius) =>
         new THREE.Vector3(Math.cos(angle) * radius, -0.035, Math.sin(angle) * radius)), marks));
     }
-    modelBuilders[index](group);
+    modelBuilders[system.model](group);
     const anchor = new THREE.Vector3(...system.position);
-    anchor.y = system.anchor;
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(2.4, system.anchor, 2.05),
+    anchor.y = modelHeights[system.model];
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(2.4, anchor.y, 2.05),
       new THREE.MeshBasicMaterial({ visible: false }));
-    hit.position.y = system.anchor / 2;
-    hit.userData.index = index;
+    hit.position.y = anchor.y / 2;
+    hit.userData.system = system.id;
     group.add(hit);
-    return { foundation, trim, halo, scan, anchor, hit };
+    return { id: system.id, group, foundation, trim, halo, scan, anchor, hit };
   });
 
   function makeTube(curve, radius, color, opacity = 1) {
@@ -157,34 +190,34 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
   }
 
   const stopAt = 0.64;
-  const links = systems.slice(0, -1).map((item, i) => {
-    const from = new THREE.Vector3(...item.position);
-    const to = new THREE.Vector3(...systems[i + 1].position);
-    from.x += 1.37;
-    to.x -= 1.34;
-    from.y = to.y = 0.18;
-    const bend = (from.x + to.x) / 2;
+  const links = new Map(paths.map(({ id, from, to }) => {
+    const start = new THREE.Vector3(...systemById.get(from).position);
+    const end = new THREE.Vector3(...systemById.get(to).position);
+    start.y = end.y = 0.16;
+    const direction = new THREE.Vector3().subVectors(end, start).normalize();
+    const cross = new THREE.Vector3(-direction.z, 0, direction.x);
+    start.addScaledVector(direction, 1.38);
+    end.addScaledVector(direction, -1.38);
     const curve = new THREE.CatmullRomCurve3([
-      from,
-      new THREE.Vector3(bend - 0.38, 0.26, from.z),
-      new THREE.Vector3(bend + 0.38, 0.26, to.z),
-      to,
+      start,
+      start.clone().lerp(end, 0.35).addScaledVector(cross, 0.16),
+      start.clone().lerp(end, 0.70).addScaledVector(cross, -0.13),
+      end,
     ]);
     const stops = Array.from({ length: 12 }, (_, j) => curve.getPointAt(j / 11 * stopAt));
-    const open = makeTube(curve, 0.028, neutral);
-    const glow = makeTube(curve, 0.09, neutral, 0.12);
-    const closed = makeTube(new THREE.CatmullRomCurve3(stops), 0.045, blockedColor);
+    const open = makeTube(curve, id === "rdp" ? 0.05 : 0.035, neutral);
+    const glow = makeTube(curve, 0.09, neutral, 0.13);
+    const closed = makeTube(new THREE.CatmullRomCurve3(stops), 0.055, blockedColor);
     const dashed = line(curve.getSpacedPoints(26).slice(17),
       new THREE.LineDashedMaterial({ color: 0x9a8169, dashSize: 0.14, gapSize: 0.12 }));
     dashed.computeLineDistances();
     scene.add(dashed);
-    return { curve, open, glow, closed, dashed };
-  });
-
+    return [id, { curve, open, glow, closed, dashed }];
+  }));
   const gate = new THREE.Group();
-  const gatePoint = links[1].curve.getPointAt(stopAt);
+  const gatePoint = links.get("grant").curve.getPointAt(stopAt);
   gate.position.copy(gatePoint);
-  gate.rotation.y = -0.45;
+  gate.rotation.y = 0.81;
   scene.add(gate);
   box(gate, [0.13, 0.85, 0.14], [0, 0.20, -0.34], 0xa9664a, blockedColor);
   box(gate, [0.13, 0.85, 0.14], [0, 0.20, 0.34], 0xa9664a, blockedColor);
@@ -222,10 +255,12 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
   const stopsPulse = ring(gate, 0.65, 0.055, 0.01, blockedColor, 26);
   stopsPulse.visible = false;
 
-  const basePose = { zoom: 1, azimuth: 0.13, elevation: 0.43, x: 0 };
+  const basePose = { zoom: 0.93, azimuth: 0.04, elevation: 0.66, x: -0.25, z: -0.55 };
   let pose = { ...basePose };
   let detail;
   let active = 0;
+  let revealed = new Set();
+  let entering = [];
   let color = colors.baseline;
   let visible = false;
   let drag;
@@ -240,16 +275,21 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
   const hitTargets = models.map((model) => model.hit);
 
   function stagePose() {
-    const narrow = stage.clientWidth < 520;
-    const positions = [-0.46, 0.04, 0.48];
+    const known = systems.filter(({ id }) => revealed.has(id));
+    if (!known.length) return { ...basePose };
+    const xs = known.map(({ position }) => position[0]);
+    const zs = known.map(({ position }) => position[2]);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const z = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const focus = systems[active].position;
     return {
-      zoom: narrow ? 1.02 : 1.075,
-      azimuth: [0.25, 0.13, 0.02][active],
-      elevation: detail?.tone === "risk" ? 0.54 : detail?.tone === "contained" ? 0.48 : 0.45,
-      x: narrow ? positions[active] * 0.30 : positions[active],
+      zoom: [1.52, 1.42, 1.19, 1.02][known.length - 1] ?? 0.98,
+      azimuth: known.length < 3 ? 0.24 : 0.04,
+      elevation: known.length < 3 ? 0.53 : 0.66,
+      x: x * 0.92 + focus[0] * 0.08,
+      z: z * 0.92 + focus[2] * 0.08,
     };
   }
-
   function render() {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
@@ -259,75 +299,92 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
       frameWidth = width;
       frameHeight = height;
     }
-    const halfWidth = (width < 520 ? 8.20 : 7.66) / pose.zoom;
+    const halfWidth = (width < 520 ? 9.78 : 9.28) / pose.zoom;
     const halfHeight = halfWidth * height / width;
     camera.left = -halfWidth;
     camera.right = halfWidth;
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
+    const eyeY = revealed.size > 4 ? 1.84 : 1.11;
     camera.position.set(
       pose.x + 17 * Math.cos(pose.elevation) * Math.sin(pose.azimuth),
-      17 * Math.sin(pose.elevation) + 1.16,
-      17 * Math.cos(pose.elevation) * Math.cos(pose.azimuth),
+      17 * Math.sin(pose.elevation) + eyeY,
+      pose.z + 17 * Math.cos(pose.elevation) * Math.cos(pose.azimuth),
     );
-    camera.lookAt(pose.x, 1.11, 0);
+    camera.lookAt(pose.x, eyeY, pose.z);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     renderer.render(scene, camera);
 
     models.forEach(({ anchor }, index) => {
-      screenPoint.copy(anchor).project(camera);
       const label = labels[index];
+      if (label.hidden) return;
+      screenPoint.copy(anchor).project(camera);
       const x = (screenPoint.x + 1) * width / 2 - label.offsetWidth / 2;
       const y = (1 - screenPoint.y) * height / 2 - label.offsetHeight;
       const safeX = THREE.MathUtils.clamp(x, 4, Math.max(4, width - label.offsetWidth - 4));
-      const safeY = THREE.MathUtils.clamp(y, 70, height - label.offsetHeight - 8);
+      const safeY = THREE.MathUtils.clamp(y, 10, height - label.offsetHeight - 8);
       label.style.transform = `translate(${Math.round(safeX)}px, ${Math.round(safeY)}px)`;
     });
+    if (!rdpLabel.hidden) {
+      links.get("rdp").curve.getPointAt(0.5, screenPoint).project(camera);
+      rdpLabel.style.setProperty("--projected-x", `${(screenPoint.x + 1) * 50}%`);
+      rdpLabel.style.setProperty("--projected-y", `${(1 - screenPoint.y) * 50}%`);
+    }
   }
 
-  function setStage(step, activeIndex) {
-    const oldSystem = detail?.system;
-    const oldTone = detail?.tone;
-    detail = step;
-    active = activeIndex;
+  function setStage(step, view) {
+    const previousSystem = detail?.system;
+    const previousTone = detail?.tone;
+    entering = models.filter(({ id }) => view.known.has(id) && !revealed.has(id));
+    revealed = view.known;
+    detail = { ...step, ...view };
+    active = systems.findIndex(({ id }) => id === step.system);
     color = colors[step.tone];
-    const blocked = step.tone === "contained" || step.tone === "verified";
-    gate.visible = blocked;
+    gate.visible = view.blocked;
     gate.scale.setScalar(1);
-    models.forEach(({ foundation, trim, halo }, index) => {
+    models.forEach(({ id, group, foundation, trim, halo }, index) => {
       const current = index === active;
-      foundation.material.color.setHex(current ? 0x526746 : 0x354a3d);
+      group.visible = view.known.has(id);
+      foundation.material.color.setHex(current ? 0x526746 : id === "operator" ? 0x395c5a : 0x354a3d);
       trim.material.color.setHex(current ? color : neutral);
       halo.material.color.setHex(current ? color : neutral);
       halo.material.opacity = current ? 0.86 : 0.34;
     });
-    links.forEach(({ open, glow, closed, dashed }, index) => {
-      const stopped = blocked && index === 1;
-      const current = index === step.path;
-      open.visible = !stopped;
-      glow.visible = !stopped && index < active;
-      const pathColor = current ? color : index < active ? visited : neutral;
+    links.forEach(({ open, glow, closed, dashed }, id) => {
+      const known = view.routes.has(id);
+      const stopped = known && view.blocked && id === "grant";
+      const current = id === view.path;
+      const pathColor = id === "rdp" ? 0x9dddc4 : current ? color : visited;
+      open.visible = known && !stopped;
+      glow.visible = known && !stopped && current;
       open.material.color.setHex(pathColor);
       glow.material.color.setHex(pathColor);
       closed.visible = stopped;
       dashed.visible = stopped;
     });
-    core.material.emissive.setHex(active === 2 ? color : colors.baseline);
-    core.material.emissiveIntensity = active === 2 ? 0.35 : 0.14;
+    const onDirectory = step.system === "directory";
+    core.material.emissive.setHex(onDirectory ? color : colors.baseline);
+    core.material.emissiveIntensity = onDirectory ? 0.35 : 0.14;
     layers.forEach((layer) => {
-      layer.material.color.setHex(active === 2 ? color : neutral);
-      layer.material.opacity = active === 2 ? 0.83 : 0.45;
+      layer.material.color.setHex(onDirectory ? color : neutral);
+      layer.material.opacity = onDirectory ? 0.83 : 0.45;
     });
-    moveCamera = oldSystem !== step.system || oldTone !== step.tone;
-    if (!visible || reducedMotion.matches) pose = stagePose();
+    moveCamera ||= previousSystem !== step.system || previousTone !== step.tone || entering.length > 0;
+    if (!visible || reducedMotion.matches) {
+      pose = stagePose();
+      moveCamera = false;
+    }
     render();
   }
-
   function stopMotion() {
     cancelAnimationFrame(frame);
     frame = 0;
-    models.forEach(({ scan }) => { scan.visible = false; });
+    models.forEach(({ group, scan }) => {
+      scan.visible = false;
+      group.position.y = 0;
+      group.scale.setScalar(1);
+    });
     pulse.forEach(({ head }) => { head.visible = false; });
     stopsPulse.visible = false;
     gate.scale.setScalar(1);
@@ -341,13 +398,12 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
     const from = { ...pose };
     const to = stagePose();
     const selectedModel = models[active];
-    const selectedLink = links[detail.path];
-    const isStopped = detail.tone === "contained";
+    const selectedLink = links.get(detail.path);
+    const isStopped = detail.blocked && detail.path === "grant";
     const scanPeriod = detail.tone === "risk" ? 1400 : 1730;
     const followCamera = moveCamera && !drag;
     const revision = cameraRevision;
     const pathEnd = isStopped ? stopAt - 0.025 : 1;
-    moveCamera = false;
     selectedModel.scan.material.color.setHex(color);
     pulse.forEach(({ head, sprite }) => {
       head.material.color.setHex(0xfff9dc);
@@ -360,17 +416,23 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
         stopMotion();
         return;
       }
-      if (followCamera && revision === cameraRevision && elapsed < 1150) {
+      if (followCamera && moveCamera && revision === cameraRevision) {
         const t = ease(Math.min(elapsed / 1000, 1));
         for (const key of Object.keys(pose)) pose[key] = THREE.MathUtils.lerp(from[key], to[key], t);
+        if (t === 1) moveCamera = false;
       }
 
+      entering.forEach(({ group }) => {
+        const progress = ease(Math.min(elapsed / 720, 1));
+        group.position.y = -0.42 * (1 - progress);
+        group.scale.setScalar(0.75 + 0.25 * progress);
+      });
       const scanProgress = (elapsed % scanPeriod) / scanPeriod;
       selectedModel.scan.visible = true;
       selectedModel.scan.position.y = detail.tone === "risk" ? 0.23 + scanProgress * 2.22 : -0.032;
       selectedModel.scan.scale.setScalar(detail.tone === "risk" ? 0.73 : 0.83 + scanProgress * 0.42);
       selectedModel.scan.material.opacity = (1 - scanProgress) * 0.88;
-      if (active === 2) {
+      if (detail.system === "directory") {
         core.rotation.y = 0.35 + elapsed * 0.0014;
         layers.forEach((layer, i) => {
           layer.material.opacity = 0.53 + Math.sin(elapsed / 206 - i * 0.9) * 0.25;
@@ -407,6 +469,7 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag) return;
     cameraRevision++;
+    moveCamera = false;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ...pose };
     canvas.setPointerCapture(event.pointerId);
     canvas.style.cursor = "grabbing";
@@ -426,8 +489,8 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
     const bounds = canvas.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
-    const [hit] = ray.intersectObjects(hitTargets, false);
-    if (hit) onSystemSelect(hit.object.userData.index);
+    const [hit] = ray.intersectObjects(hitTargets.filter((target) => revealed.has(target.userData.system)), false);
+    if (hit) onSystemSelect(hit.object.userData.system);
   });
   canvas.addEventListener("lostpointercapture", () => {
     drag = null;
@@ -441,12 +504,14 @@ export function createScene({ stage, mount, systems, labels, reducedMotion, onSy
     setStage, setVisible, stopMotion, replay,
     adjustZoom(amount) {
       cameraRevision++;
-      pose.zoom = THREE.MathUtils.clamp(pose.zoom + amount, 0.80, stage.clientWidth < 520 ? 1.13 : 1.26);
+      moveCamera = false;
+      pose.zoom = THREE.MathUtils.clamp(pose.zoom + amount, 0.78, stage.clientWidth < 520 ? 1.58 : 1.72);
       render();
     },
     reset() {
       cameraRevision++;
-      pose = { ...basePose };
+      moveCamera = false;
+      pose = stagePose();
       render();
     },
   };
