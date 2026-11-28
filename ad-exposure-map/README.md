@@ -12,7 +12,7 @@ An independent, fictional case study of an Active Directory exposure investigati
 | App server | A service sign-in establishes the branch that needs investigation. | Destination Security log, service inventory, and endpoint telemetry |
 | Directory | Group membership and effective permissions define the exposure. | Directory-controller logs, permissions review, and change records |
 
-The links in the map show where an analyst follows evidence across systems. The highlighted system is the current focus. The diagram uses fictional observations, relationships, and outcomes throughout.
+The lit route shows the evidence path. The gate marks the removed grant. Select a stage or system to inspect it. **Play full case** starts at the workstation and opens **Command & output** at every stage. Pause when you want to stay on a result, or use **Replay motion** to repeat a stage. The output samples are fictional excerpts.
 
 ## Analyst walkthrough
 
@@ -55,7 +55,7 @@ The links in the map show where an analyst follows evidence across systems. The 
 
 ## Read-only log query
 
-Run from an authorized Windows log source. Adjust the window to the case and choose the event IDs listed for the stage. The map supplies a copyable query for each stage.
+Run from an authorized Windows log source. Adjust the window to the case and choose the event IDs listed for the stage. The map supplies a copyable query, the log source to use, a sample result, and a note on which fields matter.
 
 ~~~powershell
 Get-WinEvent -FilterHashtable @{
