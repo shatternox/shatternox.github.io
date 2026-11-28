@@ -1,5 +1,5 @@
-import { systems, paths, stages, zones } from "./case-data.js?v=4.2";
-import { createAudio } from "./audio.js?v=4.2";
+import { systems, paths, stages, zones } from "./case-data.js?v=4.4";
+import { createAudio } from "./audio.js?v=4.4";
 
 const byId = (id) => document.getElementById(id);
 const audio = createAudio();
@@ -629,7 +629,7 @@ async function load3D() {
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js?v=4.2");
+    const { createScene } = await import("./scene.js?v=4.4");
     scene = createScene({
       stage: map, mount: byId("scene"), systems, paths, zones, labels, rdpLabel, reducedMotion,
       onSystemSelect: selectSystem, onUnavailable: unavailable,
