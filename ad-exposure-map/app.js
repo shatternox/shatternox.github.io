@@ -1,4 +1,4 @@
-import { systems, stages } from "./case-data.js";
+import { systems, stages } from "./case-data.js?v=2";
 
 const byId = (id) => document.getElementById(id);
 const map = byId("map-stage");
@@ -338,7 +338,7 @@ async function load3D() {
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js");
+    const { createScene } = await import("./scene.js?v=2");
     scene = createScene({
       stage: map, mount: byId("scene"), systems, labels, reducedMotion,
       onSystemSelect: (systemIndex) => selectSystem(systems[systemIndex]),
