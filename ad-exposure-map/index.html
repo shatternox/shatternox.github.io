@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="./site.css?v=4.4">
-  <script type="module" src="./app.js?v=4.4"></script>
+  <link rel="stylesheet" href="./site.css?v=4.5">
+  <script type="module" src="./app.js?v=4.5"></script>
 </head>
 <body>
   <a class="skip" href="#investigation">Skip to the investigation</a>
@@ -90,8 +90,11 @@
             <button type="button" id="reset-view" aria-label="Reset camera" title="Reset camera">⟲</button>
           </div>
         </div>
-        <div class="protection-flow" id="protection-flow" aria-label="App Control sequence" hidden>
-          <span>Execution request</span><span>Policy block</span><span>Event 3077</span>
+        <div class="protection-panel" id="protection-panel" hidden>
+          <div class="protection-views" id="protection-views" role="group" aria-label="Endpoint protection examples"></div>
+          <div class="protection-flow" id="protection-flow" aria-label="Protection sequence">
+            <span></span><span></span><span></span>
+          </div>
         </div>
         <div class="zone-legend" id="zone-legend" aria-label="Discovered infrastructure"></div>
         <div class="map-footer">

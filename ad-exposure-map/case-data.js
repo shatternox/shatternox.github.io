@@ -26,6 +26,27 @@ export const paths = [
   { id: "return", from: "validation", to: "operator", label: "Evidence handoff" },
 ];
 
+export const protectionProfiles = {
+  "app-control": {
+    label: "App Control",
+    action: "App Control blocks an execution request",
+    flow: ["Execution request", "Policy block", "Event 3077"],
+    badge: "EVENT 3077",
+  },
+  defender: {
+    label: "Defender Antivirus",
+    action: "Defender Antivirus detects a file and records its response",
+    flow: ["File assessed", "Detection 1116", "Action 1117"],
+    badge: "1116 / 1117",
+  },
+  amsi: {
+    label: "AMSI",
+    action: "PowerShell submits content for an antimalware verdict",
+    flow: ["PowerShell host", "AMSI scan request", "Provider verdict"],
+    badge: "1116 / AMSI",
+  },
+};
+
 function eventQuery(log, ids) {
   return [
     "Get-WinEvent -FilterHashtable @{",
@@ -38,6 +59,7 @@ function eventQuery(log, ids) {
   ].join("\n");
 }
 const security = (...ids) => eventQuery("Security", ids);
+const defenderLog = "Microsoft-Windows-Windows Defender/Operational";
 const locationCommand = '$env:COMPUTERNAME\nGet-Location';
 const sampleHash = "68c2e11ee94cf7a6e80ec62d1b1cce2a8ee0c2a2cf70738914ade741b2f846ec";
 const hashCommand = "Get-FileHash -LiteralPath '.\\case\\evidence.evtx' -Algorithm SHA256";
@@ -69,14 +91,38 @@ export const stages = [
   },
   {
     id: "protection", label: "Protect", system: "student", action: "App Control blocks an execution request", tone: "protection",
-    title: "Watch protection act on StudVM",
-    summary: "A simulated execution request reaches App Control on StudVM. The policy blocks it and writes an event.",
-    evidence: "Find the enforced block record and its associated signature record in the local Code Integrity log.",
-    decision: "Record which policy blocked the request and preserve the activity ID. Follow the separate app incident from the case intake.",
-    control: "Keep App Control in enforcement and retain the Code Integrity records needed to investigate blocks.",
+    title: "Protection on StudVM",
+    summary: "Review App Control, Defender Antivirus, and AMSI evidence on the same endpoint.",
+    evidence: "Check the event channel, time, source, and recorded outcome. Pair App Control and Defender events with their related records.",
+    decision: "Record what each event proves. A detection and a remediation action are separate observations.",
+    control: "Retain endpoint and PowerShell logs. Correlate locally recorded events before drawing a conclusion.",
     checks: [
-      { label: "Policy block", source: "StudVM • Code Integrity Operational", command: eventQuery("Microsoft-Windows-CodeIntegrity/Operational", [3077]), output: "09:02:11Z  3077  Record 1060\nMachine    STUDVM\nPolicy     Demo Workstation Policy\nFile       fixture.exe\nOutcome    Blocked", note: "3077 is an enforced App Control block. The scene stops the request at the policy boundary and shows the resulting event." },
-      { label: "Signature event", source: "StudVM • Code Integrity Operational", command: eventQuery("Microsoft-Windows-CodeIntegrity/Operational", [3089]), output: "09:02:11Z  3089  Record 1061\nFile       fixture.exe\nActivity   Matches record 1060\nSignatures 0", note: "Use the System Correlation ActivityID to match 3089 to the block. This sample has no signatures." },
+      { label: "Policy block", protection: "app-control", source: "StudVM • Code Integrity Operational", command: eventQuery("Microsoft-Windows-CodeIntegrity/Operational", [3077]), output: "09:02:11Z  3077  Record 1060\nMachine    STUDVM\nPolicy     Demo Workstation Policy\nFile       fixture.exe\nOutcome    Blocked", note: "3077 is an enforced App Control block. The scene stops the request at the policy boundary and shows the resulting event." },
+      { label: "Signature event", protection: "app-control", source: "StudVM • Code Integrity Operational", command: eventQuery("Microsoft-Windows-CodeIntegrity/Operational", [3089]), output: "09:02:11Z  3089  Record 1061\nFile       fixture.exe\nActivity   Matches record 1060\nSignatures 0", note: "Use the System Correlation ActivityID to match 3089 to the block. This sample has no signatures." },
+      {
+        label: "AV detection", protection: "defender", source: "StudVM • Defender Antivirus Operational",
+        command: eventQuery(defenderLog, [1116]),
+        output: "09:02:48Z  1116  Record 1074\nMachine     STUDVM\nThreat      Demo.File.Detection\nResource    fixture-download.bin\nSource      Real-time",
+        note: "1116 records a detection. Match the resource and threat to the related action event before describing the outcome.",
+      },
+      {
+        label: "AV action", protection: "defender", source: "StudVM • Defender Antivirus Operational",
+        command: eventQuery(defenderLog, [1117]),
+        output: "09:02:50Z  1117  Record 1075\nThreat      Demo.File.Detection\nResource    fixture-download.bin\nAction      Quarantine\nError code  0x0",
+        note: "1117 records the action Defender took. In this example the correlated event reports quarantine and result code 0x0.",
+      },
+      {
+        label: "AMSI detection", protection: "amsi", source: "StudVM • Defender Antivirus Operational",
+        command: eventQuery(defenderLog, [1116]),
+        output: "09:03:20Z  1116  Record 1080\nMachine     STUDVM\nResource    review-fixture.ps1\nProcess     powershell.exe\nSource      AMSI",
+        note: "AMSI is the interface between the script host and the antimalware provider. This example is the provider's Defender event with AMSI as the recorded source.",
+      },
+      {
+        label: "Host log", protection: "amsi", source: "StudVM • Windows PowerShell Operational",
+        command: eventQuery("Microsoft-Windows-PowerShell/Operational", [4104]),
+        output: "09:03:20Z  4104  Record 516\nMachine     STUDVM\nPath        review-fixture.ps1\nRecord      Script block text logged",
+        note: "4104 supplies script-block context when logging is enabled in Windows PowerShell. Correlate the host, time, and script with the provider event. The host record gives context for the scan.",
+      },
     ],
   },
   {

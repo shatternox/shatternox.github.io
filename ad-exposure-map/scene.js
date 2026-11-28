@@ -13,7 +13,7 @@ const visited = 0x9cab70;
 const blockedColor = 0xf29f7b;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 
-export function createScene({ stage, mount, systems, paths, zones, labels, rdpLabel, reducedMotion, onSystemSelect, onUnavailable }) {
+export function createScene({ stage, mount, systems, paths, zones, labels, rdpLabel, protectionProfiles, reducedMotion, onSystemSelect, onUnavailable }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 80);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -314,10 +314,18 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
   ), new THREE.LineBasicMaterial({ color: 0xffa388 }));
   shield.add(shieldFrame);
   const crossMarker = new THREE.LineBasicMaterial({ color: 0xffd0b3 });
-  shield.add(
+  const blockMark = new THREE.Group();
+  blockMark.add(
     line([new THREE.Vector3(-0.18, -0.15, 0.023), new THREE.Vector3(0.18, 0.21, 0.023)], crossMarker),
     line([new THREE.Vector3(-0.18, 0.21, 0.023), new THREE.Vector3(0.18, -0.15, 0.023)], crossMarker),
   );
+  shield.add(blockMark);
+  const actionMark = line([
+    new THREE.Vector3(-0.22, 0, 0.023),
+    new THREE.Vector3(-0.06, -0.14, 0.023),
+    new THREE.Vector3(0.23, 0.19, 0.023),
+  ], new THREE.LineBasicMaterial({ color: 0xd7f8a3 }));
+  shield.add(actionMark);
 
   const request = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-1.14, 0.99, 0.55),
@@ -328,6 +336,19 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
   guard.add(line(request.getSpacedPoints(24), new THREE.LineBasicMaterial({
     color: 0xf6ca77, transparent: true, opacity: 0.66,
   })));
+  const amsiGate = new THREE.Group();
+  request.getPointAt(0.38, amsiGate.position);
+  amsiGate.rotation.set(0, -0.25, Math.PI / 4);
+  guard.add(amsiGate);
+  const amsiMaterial = new THREE.MeshBasicMaterial({
+    color: 0xceafff, side: THREE.DoubleSide, transparent: true, opacity: 0.82, depthWrite: false,
+  });
+  for (const z of [-0.095, 0.095]) {
+    const frame = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.28, 4), amsiMaterial);
+    frame.position.z = z;
+    amsiGate.add(frame);
+  }
+
   const indicator = new THREE.Mesh(new THREE.SphereGeometry(0.10, 14, 10),
     new THREE.MeshBasicMaterial({ color: 0xfff2ac }));
   const indicatorGlow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -361,37 +382,66 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
   badgeCanvas.width = 240;
   badgeCanvas.height = 84;
   const badgeInk = badgeCanvas.getContext("2d");
-  badgeInk.beginPath();
-  badgeInk.roundRect(3, 3, 234, 78, 12);
-  badgeInk.fillStyle = "#172e3c";
-  badgeInk.strokeStyle = "#8bd8f2";
-  badgeInk.lineWidth = 3;
-  badgeInk.fill();
-  badgeInk.stroke();
-  badgeInk.textAlign = "center";
-  badgeInk.textBaseline = "middle";
-  badgeInk.font = "600 35px system-ui";
-  badgeInk.fillStyle = "#ccefff";
-  badgeInk.fillText("EVENT 3077", 120, 43);
+  const badgeTexture = new THREE.CanvasTexture(badgeCanvas);
   const badge = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(badgeCanvas), transparent: true, depthTest: false,
+    map: badgeTexture, transparent: true, depthTest: false,
   }));
   eventTravel.getPointAt(1, badge.position);
   badge.scale.set(1.46, 0.51, 1);
   guard.add(badge);
+
+  const guardStyles = {
+    "app-control": { panel: 0x642b23, flash: 0xb84733, rim: 0xffa388, telemetry: 0x8ee1fc, ink: "#8bd8f2" },
+    defender: { panel: 0x24513a, flash: 0x47875a, rim: 0xb0e385, telemetry: 0xb5f082, ink: "#b6e891" },
+    amsi: { panel: 0x4b3268, flash: 0x7951a3, rim: 0xd6b8ff, telemetry: 0xc6a3ff, ink: "#c4a8f8" },
+  };
+  let guardMode;
+  let guardStyle = guardStyles["app-control"];
+
+  function setGuardProfile(mode) {
+    if (guardMode === mode) return;
+    guardMode = mode;
+    guardStyle = guardStyles[mode];
+    shieldFrame.material.color.setHex(guardStyle.rim);
+    impact.material.color.setHex(guardStyle.rim);
+    eventPulse.material.color.setHex(guardStyle.telemetry);
+    blockMark.visible = mode !== "defender";
+    actionMark.visible = mode === "defender";
+    amsiGate.visible = mode === "amsi";
+
+    badgeInk.clearRect(0, 0, 240, 84);
+    badgeInk.beginPath();
+    badgeInk.roundRect(3, 3, 234, 78, 12);
+    badgeInk.fillStyle = "#17232c";
+    badgeInk.strokeStyle = guardStyle.ink;
+    badgeInk.lineWidth = 3;
+    badgeInk.fill();
+    badgeInk.stroke();
+    badgeInk.textAlign = "center";
+    badgeInk.textBaseline = "middle";
+    badgeInk.font = "600 35px system-ui";
+    badgeInk.fillStyle = guardStyle.ink;
+    badgeInk.fillText(protectionProfiles[mode].badge, 120, 43);
+    badgeTexture.needsUpdate = true;
+  }
 
   function drawProtection(elapsed) {
     const time = elapsed % 3700;
     const requestProgress = (time - 160) / 710;
     indicator.visible = requestProgress >= 0 && requestProgress <= 1;
     if (indicator.visible) request.getPointAt(requestProgress, indicator.position);
+    if (amsiGate.visible) {
+      const scanning = time >= 380 && time < 660;
+      amsiGate.scale.setScalar(scanning ? 1.24 : 1);
+      amsiMaterial.opacity = scanning ? 1 : 0.55;
+    }
     const ripple = (time - 850) / 820;
     impact.visible = ripple >= 0 && ripple <= 1;
     if (impact.visible) {
       impact.scale.setScalar(0.74 + ripple * 1.2);
       impact.material.opacity = (1 - ripple) * 0.92;
     }
-    panel.material.color.setHex(impact.visible ? 0xb84733 : 0x642b23);
+    panel.material.color.setHex(impact.visible ? guardStyle.flash : guardStyle.panel);
     const logProgress = (time - 1160) / 580;
     eventPulse.visible = logProgress >= 0 && logProgress <= 1;
     if (eventPulse.visible) eventTravel.getPointAt(logProgress, eventPulse.position);
@@ -402,7 +452,9 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
     indicator.visible = false;
     impact.visible = false;
     eventPulse.visible = false;
-    panel.material.color.setHex(0x642b23);
+    panel.material.color.setHex(guardStyle.panel);
+    amsiGate.scale.setScalar(1);
+    amsiMaterial.opacity = 0.82;
     badge.material.opacity = 1;
   }
   const basePose = { zoom: 0.93, azimuth: 0.04, elevation: 0.66, x: -0.25, y: 0, z: -0.55 };
@@ -496,8 +548,11 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
     active = systems.findIndex(({ id }) => id === step.system);
     color = colors[step.tone];
     gate.visible = view.blocked;
-    guard.visible = step.id === "protection";
-    if (guard.visible) resetProtection();
+    guard.visible = Boolean(view.protection);
+    if (guard.visible) {
+      setGuardProfile(view.protection);
+      resetProtection();
+    }
     trustArc.visible = view.trustKnown;
     zonePlates.forEach((plate, id) => {
       plate.visible = systems.some((system) => system.zone === id && view.known.has(system.id));

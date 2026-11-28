@@ -1,4 +1,4 @@
-import { systems, paths, stages, zones } from "./case-data.js?v=4.4";
+import { systems, paths, stages, zones, protectionProfiles } from "./case-data.js?v=4.5";
 import { createAudio } from "./audio.js?v=4.4";
 
 const byId = (id) => document.getElementById(id);
@@ -13,6 +13,10 @@ const tour = byId("tour");
 const mode3D = byId("mode-3d");
 const mode2D = byId("mode-2d");
 const checkNav = byId("check-nav");
+const protectionPanel = byId("protection-panel");
+const protectionFlow = byId("protection-flow");
+const protectionViews = byId("protection-views");
+const flatProtection = map.querySelector(".flat-protection");
 const copy = byId("copy-query");
 const replay = byId("replay-motion");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -206,6 +210,20 @@ const stageButtons = stages.map((stage, index) => {
   return button;
 });
 
+const protectionButtons = Object.entries(protectionProfiles).map(([id, profile]) => {
+  const button = makeButton(protectionViews, "quiet-button", profile.label);
+  button.addEventListener("click", () => {
+    const target = stages[index].checks.findIndex((check) => check.protection === id);
+    if (target < 0) return;
+    pausePlayback();
+    checkElapsed = 0;
+    setTab(tabs[1]);
+    selectCheck(target);
+    history.replaceState(null, "", `#stage-protection/${id}`);
+  });
+  return { id, button };
+});
+
 function setTab(tab) {
   tabs.forEach((button) => {
     const selected = button === tab;
@@ -250,6 +268,7 @@ function currentView() {
   return {
     ...getDiscovery(index, checkIndex),
     path: check.revealPath || step.path,
+    protection: check.protection,
     blocked: step.id === "contain" || step.id === "verify" || step.id === "handoff",
   };
 }
@@ -291,8 +310,9 @@ function renderDiscovery(animate) {
   map.dataset.state = step.tone;
   map.parentElement.dataset.state = step.tone;
   byId("map-phase").textContent = systemById.get(step.system).label;
-  byId("map-action").textContent = check.revealPath
-    ? paths.find(({ id }) => id === check.revealPath).label : step.action;
+  const profile = protectionProfiles[view.protection];
+  byId("map-action").textContent = profile?.action || (check.revealPath
+    ? paths.find(({ id }) => id === check.revealPath).label : step.action);
   const count = `${view.known.size} ${view.known.size === 1 ? "system" : "systems"} known`;
   byId("map-discovery").textContent = identified.length ? `${count} · New: ${identified.join(", ")}` : count;
   byId("blocked-legend").hidden = !view.blocked;
@@ -302,10 +322,15 @@ function renderDiscovery(animate) {
     chip.hidden = !activeZones.has(zone.id);
     floor.hidden = chip.hidden || !zone.bounds;
   });
-  const protection = step.id === "protection";
-  map.dataset.protection = protection ? "active" : "";
-  map.querySelector(".flat-protection").hidden = !protection;
-  byId("protection-flow").hidden = !protection;
+  map.dataset.protection = view.protection || "";
+  flatProtection.hidden = !profile;
+  protectionPanel.hidden = !profile;
+  if (profile) {
+    flatProtection.querySelector("span").textContent = profile.label;
+    protectionFlow.setAttribute("aria-label", `${profile.label} sequence`);
+    profile.flow.forEach((label, i) => { protectionFlow.children[i].textContent = label; });
+    protectionButtons.forEach(({ id, button }) => button.setAttribute("aria-pressed", String(id === view.protection)));
+  }
   rdpLabel.hidden = !view.routes.has("rdp");
   flatEdges.forEach((edge, i) => {
     const { id } = paths[i];
@@ -332,7 +357,11 @@ function selectCheck(next, { animate = true, type = false } = {}) {
   const check = stages[index].checks[next];
   if (!check) return;
   checkIndex = next;
-  [...checkNav.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === next)));
+  const checks = stages[index].checks;
+  [...checkNav.children].forEach((button, i) => {
+    button.hidden = Boolean(check.protection) && checks[i].protection !== check.protection;
+    button.setAttribute("aria-pressed", String(i === next));
+  });
   byId("query-source").textContent = check.source;
   if (type && !reducedMotion.matches) typeCheckText(check);
   else showCheckTextNow(check);
@@ -346,7 +375,7 @@ function selectCheck(next, { animate = true, type = false } = {}) {
   if (playState === "playing" || playState === "paused") updatePlaybackProgress(checkElapsed);
 }
 
-function selectStage(next, { updateUrl = true, announce = true, animate = true, type = false } = {}) {
+function selectStage(next, { updateUrl = true, announce = true, animate = true, type = false, initialCheck = 0 } = {}) {
   const step = stages[next];
   if (!step) return;
   index = next;
@@ -377,7 +406,7 @@ function selectStage(next, { updateUrl = true, announce = true, animate = true, 
   byId("previous").disabled = index === 0;
   byId("next").textContent = index === stages.length - 1 ? "Back to start" : "Next stage";
   refreshPlayback();
-  selectCheck(0, { animate, type });
+  selectCheck(initialCheck, { animate, type });
   if (updateUrl) history.replaceState(null, "", `#stage-${step.id}`);
   if (announce) byId("announcement").textContent = `Stage ${index + 1} of ${stages.length}. ${system.label}. ${step.title}.`;
 }
@@ -609,9 +638,12 @@ copy.addEventListener("click", async () => {
 });
 
 function loadLink() {
-  const target = stages.findIndex((stage) => location.hash === `#stage-${stage.id}`);
+  const [fragment, protection] = location.hash.split("/");
+  const target = stages.findIndex((stage) => fragment === `#stage-${stage.id}`);
   if (target === -1) return false;
-  selectStage(target, { updateUrl: false });
+  const initialCheck = protection ? stages[target].checks.findIndex((check) => check.protection === protection) : -1;
+  selectStage(target, { updateUrl: false, initialCheck: Math.max(0, initialCheck) });
+  if (initialCheck >= 0) setTab(tabs[1]);
   return true;
 }
 
@@ -629,9 +661,9 @@ async function load3D() {
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js?v=4.4");
+    const { createScene } = await import("./scene.js?v=4.5");
     scene = createScene({
-      stage: map, mount: byId("scene"), systems, paths, zones, labels, rdpLabel, reducedMotion,
+      stage: map, mount: byId("scene"), systems, paths, zones, labels, rdpLabel, protectionProfiles, reducedMotion,
       onSystemSelect: selectSystem, onUnavailable: unavailable,
     });
     scene.setStage(stages[index], currentView());
