@@ -128,9 +128,13 @@ h1 span { color: var(--accent); }
 .node-mark { display: grid; place-items: center; min-width: 27px; min-height: 27px; padding-inline: 3px; border: 1px solid #647156; border-radius: 3px; color: inherit; font: 500 .62rem/1 var(--mono); }
 .map-node[aria-pressed="true"] .node-mark { background: var(--signal); border-color: var(--signal); color: #191e13; }
 .map-stage[data-view="3d"] .map-node { position: absolute; top: 0; left: 0; }
+.map-stage[data-view="3d"] .map-node[data-offscreen] { visibility: hidden; }
 .view-tools { display: flex; position: absolute; right: 13px; bottom: 13px; gap: 4px; padding: 3px; background: #151c15ce; border-radius: 6px; }
 .view-tools button { width: 39px; height: 39px; background: #20291f; border: 1px solid #4f5f48; border-radius: 4px; font: 600 1.15rem/1 var(--display); }
 .view-tools button:hover { border-color: var(--accent); color: var(--accent); }
+.drag-tools { display: flex; gap: 4px; margin-right: 3px; }
+.drag-tools button { width: auto; padding: 0 8px; color: var(--muted); font-size: .84rem; }
+.drag-tools button[aria-pressed="true"] { color: var(--accent); border-color: #84945d; background: #303b25; }
 .zone-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 7px 13px; border-top: 1px solid var(--line); background: #181d17; }
 .zone-chip, .trust-chip { display: inline-flex; gap: 6px; align-items: center; color: #d4ddca; font: 500 .68rem/1.35 var(--mono); }
 .zone-chip::before { content: ""; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--zone-color); background: color-mix(in srgb, var(--zone-color) 24%, transparent); }
@@ -274,6 +278,13 @@ h1 span { color: var(--accent); }
   .map-stage { min-height: clamp(300px, 57vw, 440px); }
   .inspector { min-height: 330px; }
   .case-content { overflow-y: visible; }
+}
+@media (min-width: 546px) and (max-width: 900px) {
+  .sequence ol { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .sequence li:nth-child(6) { border-right: 0; }
+  .sequence li:nth-child(-n + 6) { border-bottom: 1px solid var(--line); }
+  .sequence li:first-child button { border-end-start-radius: 0; }
+  .sequence li:nth-child(6) button { border-start-end-radius: 8px; }
 }
 @media (max-width: 545px) {
   .shell { width: calc(100% - 24px); }

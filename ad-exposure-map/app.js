@@ -1,4 +1,4 @@
-import { systems, paths, stages, zones } from "./case-data.js?v=4";
+import { systems, paths, stages, zones } from "./case-data.js?v=4.1";
 
 const byId = (id) => document.getElementById(id);
 const map = byId("map-stage");
@@ -28,6 +28,7 @@ let index = 0;
 let checkIndex = 0;
 let scene;
 let explicitView = false;
+let dragMode = "pan";
 let motionTimer = 0;
 let copyTimer = 0;
 let playbackTimer = 0;
@@ -240,14 +241,6 @@ function renderDiscovery(animate) {
     label.hidden = !view.known.has(id);
     label.setAttribute("aria-pressed", String(id === step.system));
   });
-  stageButtons.forEach((button, stageIndex) => {
-    const stage = stages[stageIndex];
-    const genericLabel = stage.id === "baseline" || stage.id === "verify";
-    const pending = !genericLabel && !view.known.has(stage.system);
-    button.querySelector("b").hidden = pending;
-    if (pending) button.setAttribute("aria-label", `Jump to stage ${stageIndex + 1}`);
-    else button.removeAttribute("aria-label");
-  });
   scene?.setStage(step, view);
   if (animate) replayMotion();
 }
@@ -324,10 +317,25 @@ function openView(view) {
   mode3D.setAttribute("aria-pressed", String(using3D));
   mode2D.setAttribute("aria-pressed", String(!using3D));
   tools3D.hidden = !using3D;
-  byId("view-hint").textContent = using3D ? "Drag to rotate" : "Select a system";
+  updateViewHint();
   scene?.setVisible(using3D);
   if (playState !== "paused") replayMotion();
 }
+
+function updateViewHint() {
+  byId("view-hint").textContent = map.dataset.view === "3d" ? `Drag to ${dragMode}` : "Select a system";
+}
+
+function setDragMode(mode) {
+  dragMode = mode;
+  byId("drag-pan").setAttribute("aria-pressed", String(mode === "pan"));
+  byId("drag-rotate").setAttribute("aria-pressed", String(mode === "rotate"));
+  scene?.setDragMode(mode);
+  updateViewHint();
+}
+
+byId("drag-pan").addEventListener("click", () => setDragMode("pan"));
+byId("drag-rotate").addEventListener("click", () => setDragMode("rotate"));
 
 mode3D.addEventListener("click", () => {
   explicitView = true;
@@ -494,7 +502,7 @@ async function load3D() {
     openView("2d");
   }
   try {
-    const { createScene } = await import("./scene.js?v=4");
+    const { createScene } = await import("./scene.js?v=4.1");
     scene = createScene({
       stage: map, mount: byId("scene"), systems, paths, zones, labels, rdpLabel, reducedMotion,
       onSystemSelect: selectSystem, onUnavailable: unavailable,

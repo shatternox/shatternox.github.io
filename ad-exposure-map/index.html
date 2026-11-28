@@ -7,8 +7,12 @@
   <meta name="theme-color" content="#141614">
   <link rel="canonical" href="https://shatternox.github.io/ad-exposure-map/">
   <title>Active Directory exposure map | Shatternox</title>
-  <link rel="stylesheet" href="./site.css?v=4">
-  <script type="module" src="./app.js?v=4"></script>
+  <link rel="icon" href="./assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="./site.css?v=4.1">
+  <script type="module" src="./app.js?v=4.1"></script>
 </head>
 <body>
   <a class="skip" href="#investigation">Skip to the investigation</a>
@@ -72,6 +76,10 @@
           <div class="flat-protection" aria-hidden="true" hidden><i></i><span>App Control</span></div>
           <div class="nodes" role="group" aria-label="Discovered systems"></div>
           <div class="view-tools" role="group" aria-label="3D camera" hidden>
+            <div class="drag-tools" role="group" aria-label="Mouse drag mode">
+              <button type="button" id="drag-pan" aria-pressed="true">Pan</button>
+              <button type="button" id="drag-rotate" aria-pressed="false">Rotate</button>
+            </div>
             <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
             <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
             <button type="button" id="reset-view" aria-label="Reset camera" title="Reset camera">⟲</button>

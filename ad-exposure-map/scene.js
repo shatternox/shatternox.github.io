@@ -405,7 +405,7 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
     panel.material.color.setHex(0x642b23);
     badge.material.opacity = 1;
   }
-  const basePose = { zoom: 0.93, azimuth: 0.04, elevation: 0.66, x: -0.25, z: -0.55 };
+  const basePose = { zoom: 0.93, azimuth: 0.04, elevation: 0.66, x: -0.25, y: 0, z: -0.55 };
   let pose = { ...basePose };
   let detail;
   let active = 0;
@@ -414,6 +414,7 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
   let color = colors.baseline;
   let visible = false;
   let drag;
+  let dragMode = "pan";
   let frame = 0;
   let frameWidth = 0;
   let frameHeight = 0;
@@ -422,6 +423,7 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
   const screenPoint = new THREE.Vector3();
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
+  const panDelta = new THREE.Vector3();
   const hitTargets = models.map((model) => model.hit);
 
   function stagePose() {
@@ -437,6 +439,7 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
       azimuth: known.length < 3 ? 0.24 : 0.04,
       elevation: known.length < 3 ? 0.53 : 0.66,
       x: x * 0.92 + focus[0] * 0.08,
+      y: 0,
       z: z * 0.92 + focus[2] * 0.08,
     };
   }
@@ -455,7 +458,7 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
     camera.right = halfWidth;
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
-    const eyeY = revealed.size > 4 ? 1.84 : 1.11;
+    const eyeY = pose.y + (revealed.size > 4 ? 1.84 : 1.11);
     camera.position.set(
       pose.x + 17 * Math.cos(pose.elevation) * Math.sin(pose.azimuth),
       17 * Math.sin(pose.elevation) + eyeY,
@@ -470,6 +473,7 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
       const label = labels[index];
       if (label.hidden) return;
       screenPoint.copy(anchor).project(camera);
+      label.toggleAttribute("data-offscreen", Math.abs(screenPoint.x) > 1.05 || Math.abs(screenPoint.y) > 1.05);
       const x = (screenPoint.x + 1) * width / 2 - label.offsetWidth / 2;
       const y = (1 - screenPoint.y) * height / 2 - label.offsetHeight;
       const safeX = THREE.MathUtils.clamp(x, 4, Math.max(4, width - label.offsetWidth - 4));
@@ -624,26 +628,48 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
     render();
   }
 
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || drag) return;
+    if (!event.isPrimary || ![0, 1, 2].includes(event.button) || drag) return;
+    if (event.button !== 0) event.preventDefault();
     cameraRevision++;
     moveCamera = false;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ...pose };
+    drag = {
+      id: event.pointerId,
+      button: event.button,
+      startX: event.clientX,
+      startY: event.clientY,
+      pose: { ...pose },
+      mode: event.shiftKey || event.button !== 0 ? "pan" : dragMode,
+      unitsPerPixel: (camera.right - camera.left) / stage.clientWidth,
+      right: new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0),
+      up: new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1),
+    };
     canvas.setPointerCapture(event.pointerId);
     canvas.style.cursor = "grabbing";
   });
+
   canvas.addEventListener("pointermove", (event) => {
     if (!drag || event.pointerId !== drag.id) return;
-    const x = event.clientX - drag.x;
-    const y = event.clientY - drag.y;
-    if (Math.hypot(x, y) < 6 && !drag.moved) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.hypot(dx, dy) < 4 && !drag.moved) return;
     drag.moved = true;
-    pose.azimuth = THREE.MathUtils.clamp(drag.azimuth - x * 0.004, -0.57, 0.57);
-    pose.elevation = THREE.MathUtils.clamp(drag.elevation + y * 0.003, 0.21, 0.80);
+    if (drag.mode === "pan") {
+      panDelta.copy(drag.right).multiplyScalar(-dx * drag.unitsPerPixel);
+      panDelta.addScaledVector(drag.up, dy * drag.unitsPerPixel);
+      pose.x = drag.pose.x + panDelta.x;
+      pose.y = drag.pose.y + panDelta.y;
+      pose.z = drag.pose.z + panDelta.z;
+    } else {
+      pose.azimuth = drag.pose.azimuth - dx * 0.007;
+      pose.elevation = THREE.MathUtils.clamp(drag.pose.elevation + dy * 0.004, 0.12, 1.32);
+    }
     render();
   });
+
   canvas.addEventListener("pointerup", (event) => {
-    if (!drag || drag.moved) return;
+    if (!drag || event.pointerId !== drag.id || drag.moved || drag.button !== 0) return;
     const bounds = canvas.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
@@ -660,6 +686,9 @@ export function createScene({ stage, mount, systems, paths, zones, labels, rdpLa
 
   return {
     setStage, setVisible, stopMotion, replay,
+    setDragMode(mode) {
+      dragMode = mode;
+    },
     adjustZoom(amount) {
       cameraRevision++;
       moveCamera = false;

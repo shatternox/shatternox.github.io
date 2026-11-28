@@ -80,7 +80,7 @@ export const stages = [
     ],
   },
   {
-    id: "trace", label: "App", system: "application", action: "App server identified in case intake", tone: "signal", path: "intake",
+    id: "trace", label: "Trace", system: "application", action: "App server identified in case intake", tone: "signal", path: "intake",
     title: "Find the app server in the intake",
     summary: "A separate incident record names the app server as the destination of an unexpected service sign-in.",
     evidence: "Confirm the destination from the intake record, then review the server-side logon.",
@@ -93,7 +93,7 @@ export const stages = [
     ],
   },
   {
-    id: "share", label: "Files", system: "files", action: "Share activity confirmed", tone: "signal", path: "share",
+    id: "share", label: "Share", system: "files", action: "Share activity confirmed", tone: "signal", path: "share",
     title: "Check the file server",
     summary: "The service owner names the file server. Its share audit gives a second timestamp for the same service identity.",
     evidence: "Compare the account and source in the share event with the app record. Review the detailed access check separately.",

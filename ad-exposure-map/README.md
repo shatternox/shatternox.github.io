@@ -2,7 +2,7 @@
 
 A fictional case with a local operator PC, an assigned StudVM, and five server roles. Workforce and Services are two fictional forests. The operator and monitoring areas have separate labels. The map starts with the operator PC. The RDP stage adds StudVM, the assumed-breach start. Later stages add systems as the evidence identifies them.
 
-[Open the map](https://shatternox.github.io/ad-exposure-map/?v=4)
+[Open the map](https://shatternox.github.io/ad-exposure-map/?v=4.1)
 
 ## How to read the map
 
@@ -10,8 +10,8 @@ A fictional case with a local operator PC, an assigned StudVM, and five server r
 - The RDP line goes from the operator PC to the assigned StudVM. The session begins with access already provided.
 - The protection stage shows a simulated request, an App Control block, and the resulting Code Integrity event. The trust arc appears when the case reaches its supplied trust inventory.
 - Later lines show where a case record leads. They represent case activity and evidence, including the final handoff to the PC.
-- **Play full case** opens the command panel and advances through every check. Pause to read an output, or pick a check to inspect its source and result. Unknown systems and their names stay hidden until discovery. Verify stays available in the timeline. Rewinding restores the inventory as it stood at that point.
-- **Replay motion** repeats the current connection or discovery. The map also works in 2D.
+- **Play full case** opens the command panel and advances through every check. Pause to read an output, or pick a check to inspect its source and result. Every stage stays visible in the timeline. Map nodes appear when the case identifies them. Rewinding restores the inventory as it stood at that point.
+- **Replay motion** repeats the current connection or discovery. Drag the 3D map to pan, choose Rotate to orbit, or reset the camera to the current stage. The map also works in 2D.
 
 ## Stage and evidence index
 
