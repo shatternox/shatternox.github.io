@@ -1,4 +1,4 @@
-import { systems, paths, stages, zones, protectionProfiles } from "./case-data.js?v=4.5";
+import { systems, paths, stages, zones, protectionProfiles } from "./case-data.js?v=4.6";
 import { createAudio } from "./audio.js?v=4.4";
 
 const byId = (id) => document.getElementById(id);
@@ -295,7 +295,7 @@ function refreshPlayback() {
   tour.querySelector("span").textContent = ({
     playing: "Pause", paused: "Resume", complete: "Replay full case", idle: "Play full case",
   })[playState];
-  byId("play-status").textContent = playState === "complete" ? "Case complete" : `${index + 1} / ${stages.length}`;
+  byId("play-status").textContent = playState === "complete" ? "Case complete" : `Stage ${index + 1} of ${stages.length}`;
   byId("play-time").hidden = playState === "idle" || playState === "complete";
 }
 
@@ -315,7 +315,10 @@ function renderDiscovery(animate) {
     ? paths.find(({ id }) => id === check.revealPath).label : step.action);
   const count = `${view.known.size} ${view.known.size === 1 ? "system" : "systems"} known`;
   byId("map-discovery").textContent = identified.length ? `${count} · New: ${identified.join(", ")}` : count;
-  byId("blocked-legend").hidden = !view.blocked;
+  const grantLegend = byId("grant-legend");
+  grantLegend.hidden = !view.routes.has("grant");
+  grantLegend.toggleAttribute("data-removed", view.blocked);
+  grantLegend.lastElementChild.textContent = view.blocked ? "Grant removed" : "Permission link";
   trustChip.hidden = !view.trustKnown;
   const activeZones = new Set([...view.known].map((id) => systemById.get(id).zone));
   zoneItems.forEach(({ chip, floor, zone }) => {
@@ -332,6 +335,7 @@ function renderDiscovery(animate) {
     protectionButtons.forEach(({ id, button }) => button.setAttribute("aria-pressed", String(id === view.protection)));
   }
   rdpLabel.hidden = !view.routes.has("rdp");
+  byId("rdp-legend").hidden = rdpLabel.hidden;
   flatEdges.forEach((edge, i) => {
     const { id } = paths[i];
     edge.hidden = !view.routes.has(id);

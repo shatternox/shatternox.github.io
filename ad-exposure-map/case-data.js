@@ -190,9 +190,9 @@ export const stages = [
     ],
   },
   {
-    id: "contain", label: "Contain", system: "directory", action: "Grant blocked on the map", tone: "contained", path: "grant",
+    id: "contain", label: "Contain", system: "directory", action: "Extra grant removed", tone: "contained", path: "grant",
     title: "Verify the grant removal",
-    summary: "The identity owner removes the extra membership under an approved change. The evidence route stops at the removed grant.",
+    summary: "The identity owner removes the extra membership under an approved change. The barrier on the permission link marks the removed grant.",
     evidence: "Retain the removal event and the change record. Confirm the latest snapshot matches the approved role.",
     decision: "After replication, hand the case to validation and check whether the legitimate service still works.",
     control: "Agree on rollback and preserve the before-state before a change.",

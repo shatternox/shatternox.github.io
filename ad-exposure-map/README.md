@@ -8,8 +8,8 @@ A fictional case with a local operator PC, an assigned StudVM, and five server r
 
 - The PC is the local workspace for notes, case files, and the final report.
 - The RDP line goes from the operator PC to the assigned StudVM. The session begins with access already provided.
-- The protection stage includes [App Control](https://shatternox.github.io/ad-exposure-map/?v=4.5#stage-protection/app-control), [Defender Antivirus](https://shatternox.github.io/ad-exposure-map/?v=4.5#stage-protection/defender), and [AMSI](https://shatternox.github.io/ad-exposure-map/?v=4.5#stage-protection/amsi). Each example has an animation and corresponding audit records. The trust arc appears when the case reaches its supplied trust inventory.
-- Later lines show where a case record leads. They represent case activity and evidence, including the final handoff to the PC.
+- The protection stage includes [App Control](https://shatternox.github.io/ad-exposure-map/?v=4.6#stage-protection/app-control), [Defender Antivirus](https://shatternox.github.io/ad-exposure-map/?v=4.6#stage-protection/defender), and [AMSI](https://shatternox.github.io/ad-exposure-map/?v=4.6#stage-protection/amsi). Each example has an animation and corresponding audit records. The trust arc appears when the case reaches its supplied trust inventory.
+- Evidence lines show the order in which records are reviewed. The permission link shows the reviewed grant, while the dashed arc shows the documented trust. The command panel names the source used for each check.
 - **Play full case** opens the command panel and advances through every check. Pause to read an output, or pick a check to inspect its source and result. Every stage stays visible in the timeline. Map nodes appear when the case identifies them. Rewinding restores the inventory as it stood at that point.
 - **Replay motion** repeats the current connection or discovery. Drag the 3D map to pan, choose Rotate to orbit, or reset the camera to the current stage. The map also works in 2D.
 
