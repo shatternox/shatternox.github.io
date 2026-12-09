@@ -519,8 +519,12 @@ html[data-morph="on"] .gl-anchor::before, html[data-morph="on"] .gl-anchor::afte
 .nox-band-note { color: #b4c4ba; }
 @media (max-width: 760px) { .nox-services li { flex: 0 0 auto; } .nox-band-cta img { width: 180px; } }
 
-/* Things I've built: product logos at the same size as the NoxGuard band logo. */
-.built-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.built-product { background-color: #102016; }
-.built-logo { display: block; width: min(220px, 100%); height: auto; margin: 26px 0 18px; }
-@media (max-width: 760px) { .built-grid { grid-template-columns: 1fr; } .built-logo { width: 180px; } }
+/* NoxGuard products, inside the NoxGuard band. Product logos match the 220px band logo. */
+.nox-products { margin-top: 40px; padding-top: 30px; border-top: 1px solid rgb(52 91 66 / 60%); }
+.nox-products-list { display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
+.nox-product { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; align-items: center; gap: 20px 44px; padding: 26px 28px; border: 1px solid #345b42; border-radius: 5px; background: rgb(8 14 10 / 70%); transition: border-color .2s, background-color .2s; }
+.nox-product:hover, .nox-product:focus-visible { border-color: var(--acid); background-color: rgb(97 217 155 / 6%); }
+.nox-product img { display: block; width: 220px; height: auto; }
+.nox-band .nox-product p { font-size: .92rem; }
+.nox-product-link { color: var(--acid); font-size: .78rem; white-space: nowrap; }
+@media (max-width: 900px) { .nox-product { grid-template-columns: 1fr; padding: 24px 22px; } .nox-product img { width: 180px; } }
