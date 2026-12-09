@@ -519,13 +519,8 @@ html[data-morph="on"] .gl-anchor::before, html[data-morph="on"] .gl-anchor::afte
 .nox-band-note { color: #b4c4ba; }
 @media (max-width: 760px) { .nox-services li { flex: 0 0 auto; } .nox-band-cta img { width: 180px; } }
 
-/* Quiet maker's credit under the NoxGuard band: the products under noxguard.id. */
-.nox-made { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 34px; padding-top: 20px; border-top: 1px solid rgb(52 91 66 / 60%); }
-.nox-band .nox-made-label { max-width: none; margin: 0; color: #8fa597; font-size: .6rem; line-height: 1.6; letter-spacing: .06em; text-transform: uppercase; }
-.nox-made-list { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0; padding: 0; list-style: none; }
-.nox-made-item { display: inline-flex; align-items: center; gap: 14px; opacity: .72; transition: opacity .2s; }
-.nox-made-item:hover, .nox-made-item:focus-visible { opacity: 1; }
-.nox-made-item img { display: block; width: auto; height: 24px; }
-.nox-made-item .mono { color: #b4c4ba; font-size: .6rem; }
-.nox-made-item:hover .mono { color: var(--acid); }
-@media (max-width: 760px) { .nox-made { margin-top: 26px; } .nox-made-item { flex-wrap: wrap; gap: 8px 12px; } }
+/* Things I've built: product logos at the same size as the NoxGuard band logo. */
+.built-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.built-product { background-color: #102016; }
+.built-logo { display: block; width: min(220px, 100%); height: auto; margin: 26px 0 18px; }
+@media (max-width: 760px) { .built-grid { grid-template-columns: 1fr; } .built-logo { width: 180px; } }
