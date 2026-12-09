@@ -528,3 +528,12 @@ html[data-morph="on"] .gl-anchor::before, html[data-morph="on"] .gl-anchor::afte
 .nox-band .nox-product p { font-size: .92rem; }
 .nox-product-link { color: var(--acid); font-size: .78rem; white-space: nowrap; }
 @media (max-width: 900px) { .nox-product { grid-template-columns: 1fr; padding: 24px 22px; } .nox-product img { width: 180px; } }
+
+/* Hero: NoxGuard and NoxSonar logos, same width, each a link. */
+.hero-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 30px; margin-top: 38px; padding-top: 26px; border-top: 1px solid rgb(97 217 155 / 18%); }
+.hero-brand { display: block; padding: 6px 0; opacity: .88; transition: opacity .2s, transform .2s; }
+.hero-brand:hover, .hero-brand:focus-visible { opacity: 1; transform: translateY(-2px); }
+.hero-brand img { display: block; width: 180px; height: auto; }
+.hero-brands-sep { width: 1px; height: 40px; background: rgb(97 217 155 / 28%); }
+@media (max-width: 760px) { .hero-brands { gap: 14px 16px; margin-top: 30px; padding-top: 22px; } .hero-brand img { width: 126px; } .hero-brands-sep { height: 30px; } }
+@media (max-width: 360px) { .hero-brands-sep { display: none; } }
