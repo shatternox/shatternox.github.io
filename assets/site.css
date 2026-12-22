@@ -497,7 +497,7 @@ html[data-morph="on"] .gl-anchor::before, html[data-morph="on"] .gl-anchor::afte
 .nox-services { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
 .nox-services li { padding: 7px 11px; border: 1px solid #3c507b; border-radius: 4px; color: #cce0e9; font: .66rem/1.5 var(--mono); letter-spacing: .04em; }
 .nox-band-cta { display: grid; justify-items: start; gap: 18px; padding: 28px; border: 1px solid #3c507b; border-radius: 5px; background: rgb(9 12 19 / 70%); }
-.nox-band-cta img { display: block; width: min(220px, 100%); height: auto; }
+.nox-band-cta img { display: block; width: min(229px, 100%); height: auto; }
 .nox-band-note { color: var(--muted); font-size: .62rem; }
 .company-link { color: inherit; border-bottom: 1px solid rgb(81 205 255 / 35%); transition: border-color .2s; }
 .company-link:hover { border-color: var(--acid); }
@@ -517,25 +517,32 @@ html[data-morph="on"] .gl-anchor::before, html[data-morph="on"] .gl-anchor::afte
 .nox-band { background: linear-gradient(115deg, rgb(19 27 45 / 95%), rgb(9 11 15 / 93%) 60%); }
 .nox-band-cta { align-self: center; }
 .nox-band-note { color: #b2c2ca; }
-@media (max-width: 760px) { .nox-services li { flex: 0 0 auto; } .nox-band-cta img { width: 180px; } }
+@media (max-width: 760px) { .nox-services li { flex: 0 0 auto; } .nox-band-cta img { width: 183px; } }
 
-/* NoxGuard products, inside the NoxGuard band. Product logos match the 220px band logo. */
+/* NoxGuard products, inside the NoxGuard band. Every product logo is drawn 900 units high with letters 270 high,
+   so one height gives one letter size. The NoxGuard logo has other proportions: 229px wide matches 60px high. */
 .nox-products { margin-top: 40px; padding-top: 30px; border-top: 1px solid rgb(60 80 123 / 60%); }
-.nox-products-list { display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
+.nox-products-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
 .nox-product { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; align-items: center; gap: 20px 44px; padding: 26px 28px; border: 1px solid #3c507b; border-radius: 5px; background: rgb(9 12 19 / 70%); transition: border-color .2s, background-color .2s; }
 .nox-product:hover, .nox-product:focus-visible { border-color: var(--acid); background-color: rgb(81 205 255 / 6%); }
-.nox-product img { display: block; width: 220px; height: auto; }
+.nox-products-list li:first-child { grid-column: 1 / -1; }
+.nox-product img { display: block; width: auto; max-width: none; height: 60px; }
+.nox-product-mark { grid-template-columns: minmax(0, 1fr) auto; }
 .nox-band .nox-product p { font-size: .92rem; }
 .nox-product-link { color: var(--acid); font-size: .78rem; white-space: nowrap; }
-@media (max-width: 900px) { .nox-product { grid-template-columns: 1fr; padding: 24px 22px; } .nox-product img { width: 180px; } }
+/* A product with no public page yet: same card, no link behaviour. */
+.nox-product-static:hover { border-color: #3c507b; background-color: rgb(9 12 19 / 70%); }
+.nox-product-note { color: #b2c2ca; font-size: .84rem; line-height: 1.6; white-space: nowrap; }
+@media (max-width: 900px) { .nox-products-list, .nox-product { grid-template-columns: 1fr; } .nox-product { padding: 24px 22px; } .nox-product img { height: 48px; } }
 
-/* Hero: NoxGuard and NoxSonar logos, same width, each a link. */
+/* Hero: NoxGuard and NoxSonar logos, same letter size, each a link. */
 .hero-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 30px; margin-top: 38px; padding-top: 26px; border-top: 1px solid rgb(81 205 255 / 18%); }
 .hero-brand { display: block; padding: 6px 0; opacity: .88; transition: opacity .2s, transform .2s; }
 .hero-brand:hover, .hero-brand:focus-visible { opacity: 1; transform: translateY(-2px); }
-.hero-brand img { display: block; width: 180px; height: auto; }
+.hero-brand img { display: block; width: auto; height: 49px; }
+.hero-brand:first-child img { height: 52px; }
 .hero-brands-sep { width: 1px; height: 40px; background: rgb(81 205 255 / 28%); }
-@media (max-width: 760px) { .hero-brands { gap: 14px 16px; margin-top: 30px; padding-top: 22px; } .hero-brand img { width: 126px; } .hero-brands-sep { height: 30px; } }
+@media (max-width: 760px) { .hero-brands { gap: 14px 16px; margin-top: 30px; padding-top: 22px; } .hero-brand img { height: 34px; } .hero-brand:first-child img { height: 36px; } .hero-brands-sep { height: 30px; } }
 @media (max-width: 360px) { .hero-brands-sep { display: none; } }
 
 /* ==========================================================================
