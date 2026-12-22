@@ -522,18 +522,13 @@ html[data-morph="on"] .gl-anchor::before, html[data-morph="on"] .gl-anchor::afte
 /* NoxGuard products, inside the NoxGuard band. Every product logo is drawn 900 units high with letters 270 high,
    so one height gives one letter size. The NoxGuard logo has other proportions: 229px wide matches 60px high. */
 .nox-products { margin-top: 40px; padding-top: 30px; border-top: 1px solid rgb(60 80 123 / 60%); }
-.nox-products-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
-.nox-product { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; align-items: center; gap: 20px 44px; padding: 26px 28px; border: 1px solid #3c507b; border-radius: 5px; background: rgb(9 12 19 / 70%); transition: border-color .2s, background-color .2s; }
+.nox-products-list { display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
+.nox-product { display: grid; grid-template-columns: 224px minmax(0, 1fr) auto; align-items: center; gap: 20px 44px; padding: 26px 28px; border: 1px solid #3c507b; border-radius: 5px; background: rgb(9 12 19 / 70%); transition: border-color .2s, background-color .2s; }
 .nox-product:hover, .nox-product:focus-visible { border-color: var(--acid); background-color: rgb(81 205 255 / 6%); }
-.nox-products-list li:first-child { grid-column: 1 / -1; }
 .nox-product img { display: block; width: auto; max-width: none; height: 60px; }
-.nox-product-mark { grid-template-columns: minmax(0, 1fr) auto; }
 .nox-band .nox-product p { font-size: .92rem; }
 .nox-product-link { color: var(--acid); font-size: .78rem; white-space: nowrap; }
-/* A product with no public page yet: same card, no link behaviour. */
-.nox-product-static:hover { border-color: #3c507b; background-color: rgb(9 12 19 / 70%); }
-.nox-product-note { color: #b2c2ca; font-size: .84rem; line-height: 1.6; white-space: nowrap; }
-@media (max-width: 900px) { .nox-products-list, .nox-product { grid-template-columns: 1fr; } .nox-product { padding: 24px 22px; } .nox-product img { height: 48px; } }
+@media (max-width: 900px) { .nox-product { grid-template-columns: 1fr; padding: 24px 22px; } .nox-product img { height: 48px; } }
 
 /* Hero: NoxGuard and NoxSonar logos, same letter size, each a link. */
 .hero-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 30px; margin-top: 38px; padding-top: 26px; border-top: 1px solid rgb(81 205 255 / 18%); }
