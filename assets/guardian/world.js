@@ -155,7 +155,7 @@
   let bitten = false; const card = $('.cert-highlight');
   const fetch = () => {
     if (bitten || bite || scene !== CERTS || den.classList.contains('turning')) return;
-    const b = card.getBoundingClientRect(); if (b.bottom < vh * .25) { bitten = true; card.classList.remove('awaited'); return; } if (b.top > vh * .56 || wolf.x < vw + 250 * wolf.s) return;
+    const b = card.getBoundingClientRect(); if (b.bottom < vh * .25) { bitten = true; card.classList.remove('awaited'); return; } if (b.top > vh * (Math.abs(speed) < 30 ? .86 : wide.matches ? .56 : .66) || wolf.x < vw + 250 * wolf.s) return;
     card.classList.remove('awaited'); wolf.hop = null; wolf.leaving = false; wolf.out = true; wolf.alpha = 1;
     bitten = true; bite = { t: 0, x: wolf.mouth[0], y: wolf.mouth[1] }; Object.assign(card.style, { transition: 'none', zIndex: 3 });
   };
